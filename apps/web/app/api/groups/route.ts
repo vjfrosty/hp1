@@ -6,6 +6,7 @@ import { loadGroup, loadGroups } from "@/lib/community/groups";
 import { limitWrite } from "@/lib/community/limits";
 import { groupMembers, groups } from "@/lib/db/schema";
 import { withTransaction } from "@/lib/db/tx";
+import { newInviteCode } from "@/lib/events/invite";
 
 /** GET /api/groups?city=София — newest first, max 100, with isMember. */
 export async function GET(req: Request) {
@@ -38,6 +39,7 @@ export async function POST(req: Request) {
         regularSchedule: g.regularSchedule || "Петък вечер",
         quorumRequired: g.quorumRequired,
         createdBy: auth.user.id,
+        inviteCode: newInviteCode(),
       })
       .returning({ id: groups.id });
     await tx.insert(groupMembers).values({ groupId: row.id, userId: auth.user.id });

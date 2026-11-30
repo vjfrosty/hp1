@@ -8,3 +8,4 @@ export * from './api/events';
 export * from './schemas/events';
 export * from './schemas/social';
 export * from './schemas/community';
+export * from './schemas/safety';

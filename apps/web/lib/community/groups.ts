@@ -49,6 +49,7 @@ export async function loadGroups(viewerId: string, filter: { ids?: string[]; cit
       regularSchedule: groups.regularSchedule,
       quorumRequired: groups.quorumRequired,
       meetingsHeld: groups.meetingsHeld,
+      inviteCode: groups.inviteCode,
       memberCount: sql<number>`(select count(*)::int from ${groupMembers} where ${groupMembers.groupId} = ${groups.id})`,
       isMember: viewerIsMemberOf(viewerId, groups.id),
     })
@@ -125,6 +126,7 @@ export async function loadGroups(viewerId: string, filter: { ids?: string[]; cit
     memberCount: Number(r.memberCount),
     members: membersBy.get(r.id) ?? [],
     isMember: Boolean(r.isMember),
+    ...(r.isMember ? { inviteCode: r.inviteCode } : {}),
     quorumSlots: slotsBy.get(r.id) ?? [],
   }));
 }

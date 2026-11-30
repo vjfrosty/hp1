@@ -120,6 +120,8 @@ export interface GroupDTO {
   /** First 12 members by join date, minus anyone who blocks / is blocked by the viewer. */
   members: UserSummary[];
   isMember: boolean;
+  /** Present only when the viewer is a member. Joining needs it. */
+  inviteCode?: string;
   /** Upcoming slots (starts_at within the last 12 h or later), soonest first. */
   quorumSlots: QuorumSlotDTO[];
 }
