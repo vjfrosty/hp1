@@ -1,7 +1,7 @@
 import "server-only";
 
 import { clerkClient } from "@clerk/nextjs/server";
-import { eq, sql } from "drizzle-orm";
+import { eq, isNull, sql } from "drizzle-orm";
 
 import { db } from "./index";
 import { users } from "./schema";
@@ -55,7 +55,8 @@ export async function confirmAge(userId: string): Promise<UserRow> {
 /**
  * Profile fields Clerk owns. Called from the `user.created`/`user.updated` webhook.
  * The nickname belongs to the app once set (PATCH /api/me/profile), so Clerk
- * only fills it, and its initials, while it is still empty.
+ * only fills it, and its initials, while it is still empty. An erased
+ * account (`deleted_at` set) is never written again.
  */
 export async function syncFromClerk(
   clerkUserId: string,
@@ -74,14 +75,6 @@ export async function syncFromClerk(
         avatarUrl: profile.avatarUrl,
         updatedAt: sql`now()`,
       },
+      setWhere: isNull(users.deletedAt),
     });
-}
-
-/**
- * Removes the local user after a Clerk `user.deleted` event. Phase 3 replaces
- * this with the full GDPR cleanup (anonymise messages, delete owned rows) in
- * one transaction.
- */
-export async function deleteByClerkId(clerkUserId: string): Promise<void> {
-  await db.delete(users).where(eq(users.clerkUserId, clerkUserId));
 }
