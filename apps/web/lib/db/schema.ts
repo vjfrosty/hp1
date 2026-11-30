@@ -96,7 +96,7 @@ export const aiTelemetry = pgTable(
 );
 
 // ═══ Phase 2: social domain ══════════════════════════════════════════════════
-// Derived from apps/legacy-vite/src/types/app.ts. Arrays that were embedded in
+// Derived from the legacy Vite app's src/types/app.ts (deleted; see git history). Arrays that were embedded in
 // one object (attendees, messages, polls, votes, reactions) are tables, because
 // several users write them at once.
 

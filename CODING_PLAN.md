@@ -1,6 +1,8 @@
 # CODING_PLAN.md: audit fixes and phase 3
 
-_Written 2026-11-30. Inputs: `docs/audit/api.md`, `docs/audit/data.md`, `docs/audit/parity.md` (audit of `f786e8c`). Rules: `AGENTS.md`. Background: `RECOMMENDATIONS.md`._
+_Written 2026-11-30. Status: A–G built on branch `build/phase3`; see "Run results" at the end._
+
+_Original header: written 2026-11-30. Inputs: `docs/audit/api.md`, `docs/audit/data.md`, `docs/audit/parity.md` (audit of `f786e8c`). Rules: `AGENTS.md`. Background: `RECOMMENDATIONS.md`._
 
 ## What changes
 
@@ -99,3 +101,25 @@ Until R2 lands, PR C restricts photo and cover URLs to an allow-list of hosts, s
 ## Still unproven
 
 No Clerk test users exist, so the live checks that need two signed-in users run as route-level tests against the access rules, not in a browser.
+
+---
+
+## Run results (2026-11-30)
+
+| PR | commit | unit | live |
+|---|---|---|---|
+| A | `1c7dc14` | pass | migrations 0000–0002 applied to throwaway Postgres 16; Neon `migrate.mjs` NOT VERIFIED |
+| B | `db033b6` | pass, 10 new tests | SQL scenarios on throwaway Postgres (4 parallel RSVPs for 1 seat: 1 won); Clerk routes NOT VERIFIED |
+| C | `42316d8` | pass, 10 new tests | offline RSVP in a browser NOT VERIFIED |
+| F | `4a8f515` | pass | `next start`: bad code → 404; real code NOT VERIFIED (dev DB empty) |
+| D | `40b07bc` | pass, 10 new tests | SQL on throwaway Postgres; admin 403 and proxy redirect NOT VERIFIED |
+| E | `20e21c4` | pass, plan-coverage test | cleanup run twice on throwaway Postgres, snapshot stable; Clerk `deleteUser` NOT VERIFIED |
+| G | see branch | pass | `npm ci` + full checks |
+
+Deviations from the plan:
+
+- B did not remove the `isNull(quoted_user_id)` wisdom branch. Unattributed quotes use it. A's cascade closes the deletion hole instead.
+- E anonymises the user row (`deleted_at`, nickname "изтрит участник") instead of deleting it, because `events.organizer_id` cascades and would erase other users' RSVPs and chat on past events.
+- D hides a hidden event from everyone, the organiser included. `suspend` is not built: `users` has no suspension column.
+
+Known gaps: system chat lines and others' notifications can keep a deleted user's nickname as text. No seed script (legacy `seedData.ts` is in git history at `f786e8c`). Badges are shown but never awarded.

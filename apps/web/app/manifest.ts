@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-// Moved unchanged from the Vite PWA config (apps/legacy-vite/vite.config.ts).
+// Moved unchanged from the Vite PWA config (legacy Vite app, deleted; see git history).
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
