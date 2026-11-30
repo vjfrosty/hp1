@@ -65,21 +65,26 @@ export async function PATCH(req: Request, ctx: Ctx) {
   const limit = await rateLimit(`event-edit:${auth.user.id}`, EVENT_WRITE_LIMITS.organiserAction);
   if (!limit.ok) return tooManyRequests(limit.retryAfter);
 
-  const after = {
-    venueName: patch.venueName ?? before.venueName,
-    exactAddress: patch.exactAddress ?? before.exactAddress,
-    city: patch.city ?? before.city,
-    neighborhood: patch.neighborhood ?? before.neighborhood,
-    startsAt: patch.startsAt ? new Date(patch.startsAt) : before.startsAt,
-    description: patch.description ?? before.description,
-  };
-  const point = districtPoint(after.city, after.neighborhood);
-  if (!point) return badRequest("Непознат град");
+  const afterOf = (row: typeof before) => ({
+    venueName: patch.venueName ?? row.venueName,
+    exactAddress: patch.exactAddress ?? row.exactAddress,
+    city: patch.city ?? row.city,
+    neighborhood: patch.neighborhood ?? row.neighborhood,
+    startsAt: patch.startsAt ? new Date(patch.startsAt) : row.startsAt,
+    description: patch.description ?? row.description,
+  });
+  const preview = afterOf(before);
+  if (!districtPoint(preview.city, preview.neighborhood)) return badRequest("Непознат град");
 
-  const change = describeEventChange(before, after);
-  if (!change) return privateJson(await serializeEvent(before, auth.user.id));
-
-  const updated = await withTransaction(async (tx) => {
+  // The row is locked and cancelled_at re-checked inside the transaction, so
+  // an edit cannot land on (or notify about) an event cancelled meanwhile.
+  const outcome = await withTransaction(async (tx) => {
+    const [locked] = await tx.select().from(events).where(eq(events.id, id)).for("update").limit(1);
+    if (!locked || locked.cancelledAt) return { kind: "cancelled" } as const;
+    const after = afterOf(locked);
+    const point = districtPoint(after.city, after.neighborhood);
+    const change = describeEventChange(locked, after);
+    if (!point || !change) return { kind: "unchanged", row: locked } as const;
     const [row] = await tx
       .update(events)
       .set({ ...after, approxLat: point.lat, approxLng: point.lng, updatedAt: new Date() })
@@ -89,8 +94,11 @@ export async function PATCH(req: Request, ctx: Ctx) {
       isPinned: change.venueChanged,
       locationCard: change.locationCard,
     });
-    return row;
+    return { kind: "changed", row, change } as const;
   });
+  if (outcome.kind === "cancelled") return conflict("Сбирката е отменена");
+  if (outcome.kind === "unchanged") return privateJson(await serializeEvent(outcome.row, auth.user.id));
+  const { row: updated, change } = outcome;
 
   await notify(await activeAttendeeIds(id, before.organizerId), {
     type: "change",

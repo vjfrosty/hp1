@@ -37,6 +37,45 @@ export function shouldNotifyOrganizer(current: RSVPStatus | null, next: RSVPStat
   return next === "pending_approval" && current !== "pending_approval";
 }
 
+export type RsvpPlan = { ok: true; current: RSVPStatus | null; next: RSVPStatus; takesSeat: boolean } | { ok: false; reason: "rejected" };
+
+/**
+ * The RSVP decision, made from the viewer's row as read inside the
+ * transaction (FOR UPDATE), never from a snapshot taken before the lock. An
+ * organiser rejection is final.
+ */
+export function planRsvp(
+  manualApproval: boolean,
+  row: { status: RSVPStatus; rejected: boolean } | null,
+  requested: RequestedRsvp,
+): RsvpPlan {
+  if (row?.rejected) return { ok: false, reason: "rejected" };
+  const current = row?.status ?? null;
+  const next = nextRsvpStatus(manualApproval, current, requested);
+  return { ok: true, current, next, takesSeat: takesSeat(current, next) };
+}
+
+/**
+ * A join request reaches the organiser (notification and chat line) at most
+ * once per user and event in this window, so maybe/confirmed toggling cannot
+ * spam them. [max, window seconds], same shape as LIMITS.
+ */
+export const JOIN_REQUEST_ANNOUNCE_LIMIT = [1, 3600] as const;
+
+/**
+ * What an RSVP change announces. `knockAllowed` is the per-user, per-event
+ * JOIN_REQUEST_ANNOUNCE_LIMIT check, made only for a new join request.
+ */
+export function rsvpAnnouncement(
+  current: RSVPStatus | null,
+  next: RSVPStatus,
+  knockAllowed: boolean,
+): { chatLine: boolean; notifyOrganizer: boolean } {
+  if (next === current) return { chatLine: false, notifyOrganizer: false };
+  if (shouldNotifyOrganizer(current, next)) return { chatLine: knockAllowed, notifyOrganizer: knockAllowed };
+  return { chatLine: true, notifyOrganizer: false };
+}
+
 /** System chat line for an RSVP (legacy setRSVP texts). */
 export function rsvpSystemText(nickname: string, next: RSVPStatus, opts: { lateMinutes?: number; excuse?: string } = {}): string {
   switch (next) {

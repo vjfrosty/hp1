@@ -38,6 +38,6 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!(await moveContribution(contributionId, current, move.next))) {
     return conflict("Някой току-що промени задачата. Опреснете списъка.");
   }
-  const updated = await getContribution(g.eventId, contributionId);
+  const updated = await getContribution(g.eventId, contributionId, g.user.id);
   return updated ? privateJson(updated) : notFound();
 }

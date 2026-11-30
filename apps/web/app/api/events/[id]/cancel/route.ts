@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import { forbidden, notFound, privateJson, uuidParam } from "@/lib/api/route";
 import { requireUser } from "@/lib/auth/current-user";
@@ -27,15 +27,21 @@ export async function POST(_req: Request, ctx: Ctx) {
   const limit = await rateLimit(`event-edit:${auth.user.id}`, EVENT_WRITE_LIMITS.organiserAction);
   if (!limit.ok) return tooManyRequests(limit.retryAfter);
 
+  // `cancelled_at IS NULL` in the UPDATE itself: of two concurrent cancels only
+  // one gets a row back, so the chat line and notifications go out once.
   const updated = await withTransaction(async (tx) => {
     const [row] = await tx
       .update(events)
       .set({ cancelledAt: new Date(), updatedAt: new Date() })
-      .where(eq(events.id, id))
+      .where(and(eq(events.id, id), isNull(events.cancelledAt)))
       .returning();
-    await systemMessage(tx, id, CANCEL_TEXT);
+    if (row) await systemMessage(tx, id, CANCEL_TEXT);
     return row;
   });
+  if (!updated) {
+    const again = await getEventAccess(id, auth.user.id);
+    return again ? privateJson(await serializeEvent(again.event, auth.user.id)) : notFound("Сбирката не е намерена");
+  }
 
   await notify(await activeAttendeeIds(id, access.event.organizerId), {
     type: "cancel",

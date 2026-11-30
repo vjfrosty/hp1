@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { groupMembers, groups, notifications, quorumSlots, quorumVotes, users } from "@/lib/db/schema";
 import { withTransaction } from "@/lib/db/tx";
 import { userSummaryColumns } from "@/lib/db/user-summary";
+import { isInviteCodeShape } from "@/lib/events/invite";
 import { notBlockedBy } from "@/lib/social/blocks";
 
 import { quorumNotification, quorumReachedNow } from "./quorum";
@@ -139,6 +140,24 @@ export async function loadGroup(viewerId: string, id: string): Promise<GroupDTO 
 export async function groupExists(id: string): Promise<boolean> {
   const rows = await db.select({ id: groups.id }).from(groups).where(eq(groups.id, id)).limit(1);
   return rows.length > 0;
+}
+
+/** The group's invite code, or null when the group does not exist. Server-side only. */
+export async function groupInviteCode(id: string): Promise<string | null> {
+  const [row] = await db.select({ code: groups.inviteCode }).from(groups).where(eq(groups.id, id)).limit(1);
+  return row?.code ?? null;
+}
+
+/** The group a well-formed invite code belongs to, or null. */
+export async function groupIdByInviteCode(code: string): Promise<string | null> {
+  if (!isInviteCodeShape(code)) return null;
+  const [row] = await db.select({ id: groups.id }).from(groups).where(eq(groups.inviteCode, code)).limit(1);
+  return row?.id ?? null;
+}
+
+/** Idempotent join. Callers check the invite code and the 18+ confirmation first. */
+export async function addMember(groupId: string, userId: string): Promise<void> {
+  await db.insert(groupMembers).values({ groupId, userId }).onConflictDoNothing();
 }
 
 export async function memberIds(groupId: string): Promise<string[]> {

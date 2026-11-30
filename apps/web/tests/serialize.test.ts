@@ -13,7 +13,7 @@ const event: EventRowLike = {
 };
 const user = (id: string) => ({ id, nickname: id, avatarInitials: "", avatarColor: "", avatarUrl: null, roleId: null });
 const att = (id: string, status: AttendeeRowLike["status"], isOrganizer = false): AttendeeRowLike => ({
-  ...user(id), status, isOrganizer, nonAlcoholic: false, lateMinutes: null, excuse: null, joinedAt: new Date(),
+  ...user(id), status, isOrganizer, nonAlcoholic: false, lateMinutes: null, excuse: null, joinedAt: new Date(), blockedWithViewer: false,
 });
 const attendees = [att(ORG, "confirmed", true), att("ok", "confirmed"), att("wait", "pending_approval"), att("may", "maybe")];
 
@@ -49,7 +49,7 @@ test("counts and myStatus", () => {
 });
 
 const ctx = (o: Partial<ViewerContext>): ViewerContext => ({
-  viewerId: "v", organizerId: ORG, isPrivate: false, friendsOnly: false, myStatus: null, isGroupMember: false, viaInvite: false, blocked: false, ...o,
+  viewerId: "v", organizerId: ORG, isPrivate: false, friendsOnly: false, myStatus: null, rejected: false, isGroupMember: false, viaInvite: false, blocked: false, ...o,
 });
 
 test("canViewEvent: privacy and blocks", () => {

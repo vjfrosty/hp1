@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 
 import { inviteCodeSchema } from "@hp1/shared";
 
@@ -18,4 +18,15 @@ export function newInviteCode(length = 12): string {
 
 export function isInviteCodeShape(code: string): boolean {
   return inviteCodeSchema.safeParse(code).success;
+}
+
+/**
+ * Does a supplied invite code (event or group) open the stored one? Constant
+ * time; a missing or malformed code never matches.
+ */
+export function inviteCodeMatches(supplied: string | undefined, actual: string): boolean {
+  if (!supplied || !isInviteCodeShape(supplied)) return false;
+  const a = Buffer.from(supplied);
+  const b = Buffer.from(actual);
+  return a.length === b.length && timingSafeEqual(a, b);
 }
