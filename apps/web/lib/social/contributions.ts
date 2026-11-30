@@ -6,6 +6,7 @@ import type { ContributionCategory, ContributionDTO, UserSummary } from "@hp1/sh
 import { db } from "@/lib/db";
 import { contributions, users } from "@/lib/db/schema";
 import { userSummaryColumns } from "@/lib/db/user-summary";
+import { notBlockedBy } from "@/lib/social/blocks";
 
 import type { ContributionState } from "./logic";
 
@@ -37,20 +38,30 @@ function toDTO(r: Row): ContributionDTO {
   };
 }
 
-function select() {
-  return db.select(columns).from(contributions).leftJoin(users, eq(users.id, contributions.assignedToUserId));
+/**
+ * An assignee who blocks or is blocked by the viewer is not joined, so the
+ * item shows as taken with no name (AGENTS.md rule 5, in the query).
+ */
+function select(viewerId: string) {
+  return db
+    .select(columns)
+    .from(contributions)
+    .leftJoin(
+      users,
+      and(eq(users.id, contributions.assignedToUserId), notBlockedBy(viewerId, contributions.assignedToUserId)),
+    );
 }
 
 /** Meze list in the order items were added (legacy appends). */
-export async function listContributions(eventId: string): Promise<ContributionDTO[]> {
-  const rows = await select()
+export async function listContributions(eventId: string, viewerId: string): Promise<ContributionDTO[]> {
+  const rows = await select(viewerId)
     .where(eq(contributions.eventId, eventId))
     .orderBy(asc(contributions.createdAt), asc(contributions.id));
   return rows.map(toDTO);
 }
 
-export async function getContribution(eventId: string, id: string): Promise<ContributionDTO | null> {
-  const [row] = await select()
+export async function getContribution(eventId: string, id: string, viewerId: string): Promise<ContributionDTO | null> {
+  const [row] = await select(viewerId)
     .where(and(eq(contributions.id, id), eq(contributions.eventId, eventId)))
     .limit(1);
   return row ? toDTO(row) : null;

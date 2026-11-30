@@ -52,21 +52,26 @@ export async function confirmAge(userId: string): Promise<UserRow> {
   return updated[0];
 }
 
-/** Profile fields Clerk owns. Called from the `user.created`/`user.updated` webhook. */
+/**
+ * Profile fields Clerk owns. Called from the `user.created`/`user.updated` webhook.
+ * The nickname belongs to the app once set (PATCH /api/me/profile), so Clerk
+ * only fills it, and its initials, while it is still empty.
+ */
 export async function syncFromClerk(
   clerkUserId: string,
   profile: { nickname: string; avatarUrl: string | null },
 ): Promise<void> {
   const initials = initialsOf(profile.nickname);
+  const nicknameEmpty = sql`${users.nickname} = ''`;
   await db
     .insert(users)
     .values({ clerkUserId, nickname: profile.nickname, avatarUrl: profile.avatarUrl, avatarInitials: initials })
     .onConflictDoUpdate({
       target: users.clerkUserId,
       set: {
-        nickname: profile.nickname,
+        nickname: sql`case when ${nicknameEmpty} then ${profile.nickname} else ${users.nickname} end`,
+        avatarInitials: sql`case when ${nicknameEmpty} then ${initials} else ${users.avatarInitials} end`,
         avatarUrl: profile.avatarUrl,
-        avatarInitials: initials,
         updatedAt: sql`now()`,
       },
     });

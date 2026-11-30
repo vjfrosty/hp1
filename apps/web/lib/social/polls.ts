@@ -91,12 +91,20 @@ export async function createPoll(input: {
 }
 
 /** The poll exists in this event and the option belongs to it. */
-export async function findPollOption(eventId: string, pollId: string, optionId: string): Promise<boolean> {
+export async function findPollOption(eventId: string, pollId: string, optionId: string, viewerId: string): Promise<boolean> {
   const [row] = await db
     .select({ id: pollOptions.id })
     .from(pollOptions)
     .innerJoin(polls, eq(polls.id, pollOptions.pollId))
-    .where(and(eq(pollOptions.id, optionId), eq(pollOptions.pollId, pollId), eq(polls.eventId, eventId)))
+    .where(
+      and(
+        eq(pollOptions.id, optionId),
+        eq(pollOptions.pollId, pollId),
+        eq(polls.eventId, eventId),
+        // Same block filter as listPolls(): a poll the viewer cannot see takes no vote.
+        notBlockedBy(viewerId, polls.createdBy),
+      ),
+    )
     .limit(1);
   return Boolean(row);
 }

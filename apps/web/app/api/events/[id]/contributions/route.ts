@@ -11,7 +11,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   const { id } = await params;
   const g = await guardEventSocial(id, { write: false });
   if (!g.ok) return g.response;
-  const contributions = await listContributions(g.eventId);
+  const contributions = await listContributions(g.eventId, g.user.id);
   return privateJson({ contributions } satisfies ContributionsResponse);
 }
 

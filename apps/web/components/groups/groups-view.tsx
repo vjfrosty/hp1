@@ -1,20 +1,24 @@
 "use client";
 
 import { BULGARIAN_CITIES } from "@hp1/shared";
-import { BookOpen, Plus } from "lucide-react";
+import { BookOpen, KeyRound, Plus } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useToast } from "@/components/ui/toast";
 import { useCreateGroup, useGroups, useProfile } from "@/hooks/api/community";
 
 import { GroupCard } from "./group-card";
+import { JoinCodeForm } from "./invite";
 import { CitySelect, EmptyState, ErrorState, SkeletonList, inputClass, labelClass, primaryButton, secondaryButton } from "./ui";
 
 /** „Кръчмарски съвет — Моите дружини“ (legacy GroupsView, mode 'groups'). */
 export function GroupsView() {
   const [city, setCity] = useState("");
   const [creating, setCreating] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const router = useRouter();
   const groups = useGroups(city || null);
 
   return (
@@ -41,12 +45,23 @@ export function GroupsView() {
             <CitySelect id="groups-city" value={city} onChange={setCity} cities={BULGARIAN_CITIES} allLabel="Всички градове" />
           </div>
         </div>
-        <button type="button" onClick={() => setCreating((s) => !s)} className={primaryButton}>
-          <Plus className="h-4 w-4" />
-          Учреди нов Съвет
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setJoining((s) => !s)} className={secondaryButton}>
+            <KeyRound className="h-4 w-4" />
+            Имам код за покана
+          </button>
+          <button type="button" onClick={() => setCreating((s) => !s)} className={primaryButton}>
+            <Plus className="h-4 w-4" />
+            Учреди нов Съвет
+          </button>
+        </div>
       </div>
 
+      {joining ? (
+        <div className="rounded-2xl border border-line bg-surface p-5">
+          <JoinCodeForm onJoined={(g) => router.push(`/groups/${g.id}`)} onCancel={() => setJoining(false)} />
+        </div>
+      ) : null}
       {creating ? <CreateGroupForm onDone={() => setCreating(false)} /> : null}
 
       {groups.isPending ? (

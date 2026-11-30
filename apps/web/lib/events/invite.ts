@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 
 const ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/l/I
 
@@ -16,4 +16,15 @@ export function newInviteCode(length = 12): string {
 
 export function isInviteCodeShape(code: string): boolean {
   return /^[A-Za-z0-9]{10,32}$/.test(code);
+}
+
+/**
+ * Does a supplied invite code (event or group) open the stored one? Constant
+ * time; a missing or malformed code never matches.
+ */
+export function inviteCodeMatches(supplied: string | undefined, actual: string): boolean {
+  if (!supplied || !isInviteCodeShape(supplied)) return false;
+  const a = Buffer.from(supplied);
+  const b = Buffer.from(actual);
+  return a.length === b.length && timingSafeEqual(a, b);
 }

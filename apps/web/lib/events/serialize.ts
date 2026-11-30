@@ -36,6 +36,11 @@ export interface AttendeeRowLike extends UserSummary {
   lateMinutes: number | null;
   excuse: string | null;
   joinedAt: Date;
+  /**
+   * The viewer and this attendee block each other, computed in SQL with
+   * notBlockedBy() (AGENTS.md rule 5). Counted in `counts`, never listed.
+   */
+  blockedWithViewer: boolean;
 }
 
 /**
@@ -89,7 +94,7 @@ export function toPublicEvent(
 
   if (privateOk) {
     out.exactAddress = event.exactAddress;
-    out.attendees = attendees.map(
+    out.attendees = attendees.filter((a) => !a.blockedWithViewer).map(
       (a): AttendeeDTO => ({
         id: a.id,
         nickname: a.nickname,

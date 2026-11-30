@@ -87,6 +87,13 @@ export const createGroupSchema = z.object({
 });
 export type CreateGroupInput = z.input<typeof createGroupSchema>;
 
+/**
+ * POST /api/groups/[id]/membership and POST /api/groups/join. Joining needs
+ * the group's invite code; a missing code parses as '' and the server answers 403.
+ */
+export const joinGroupSchema = z.object({ code: z.string().trim().max(64).default('') }).default({ code: '' });
+export type JoinGroupInput = z.input<typeof joinGroupSchema>;
+
 /** POST /api/groups/[id]/quorum-slots */
 export const createQuorumSlotSchema = z.object({
   label: z.string().trim().min(2).max(60),
