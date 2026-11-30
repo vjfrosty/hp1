@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 
+import { inviteCodeSchema } from "@hp1/shared";
+
 const ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/l/I
 
 /** Random, URL-safe invite code (AGENTS.md rule 6). 12 chars ≈ 70 bits. */
@@ -15,5 +17,5 @@ export function newInviteCode(length = 12): string {
 }
 
 export function isInviteCodeShape(code: string): boolean {
-  return /^[A-Za-z0-9]{10,32}$/.test(code);
+  return inviteCodeSchema.safeParse(code).success;
 }

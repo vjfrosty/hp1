@@ -1,4 +1,4 @@
-import type { AttendeeDTO, PublicEvent, RSVPStatus, SeasonalThemeId, UserSummary, VenueType } from "@hp1/shared";
+import type { AttendeeDTO, InviteLandingDTO, PublicEvent, RSVPStatus, SeasonalThemeId, UserSummary, VenueType } from "@hp1/shared";
 
 import { canSeePrivateDetails } from "./access";
 
@@ -108,4 +108,28 @@ export function toPublicEvent(
   }
   if (viewerIsOrganizer) out.inviteCode = event.inviteCode;
   return out;
+}
+
+export interface InviteLandingRowLike {
+  id: string;
+  title: string;
+  city: string;
+  startsAt: Date;
+  cancelledAt: Date | null;
+  organizerNickname: string;
+}
+
+/**
+ * The public invite landing payload. Copies named fields only, so a wider row
+ * can never leak an address, coordinates or attendees to a signed-out visitor.
+ */
+export function toInviteLanding(row: InviteLandingRowLike): InviteLandingDTO {
+  return {
+    id: row.id,
+    title: row.title,
+    city: row.city,
+    startsAt: row.startsAt.toISOString(),
+    organizerNickname: row.organizerNickname,
+    isCancelled: row.cancelledAt !== null,
+  };
 }

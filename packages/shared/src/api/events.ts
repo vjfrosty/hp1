@@ -58,3 +58,17 @@ export interface PublicEvent {
   /** Full list only for organiser and confirmed attendees; otherwise omitted. */
   attendees?: AttendeeDTO[];
 }
+
+/**
+ * What the public invite landing (`/i/[code]`) shows a signed-out visitor.
+ * Nothing else: no address, district, coordinates, description or attendees.
+ */
+export interface InviteLandingDTO {
+  id: string;
+  title: string;
+  city: string;
+  /** ISO timestamp. Shown in Europe/Sofia time. */
+  startsAt: string;
+  organizerNickname: string;
+  isCancelled: boolean;
+}
