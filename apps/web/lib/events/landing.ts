@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { InviteLandingDTO } from "@hp1/shared";
 
 import { db } from "@/lib/db";
@@ -10,7 +10,8 @@ import { toInviteLanding } from "./serialize";
 
 /**
  * The event behind an invite code, for the public `/i/[code]` landing. Selects
- * only the columns the page shows. null when no event has this code.
+ * only the columns the page shows. null when no event has this code or an
+ * admin hid the event.
  */
 export async function findInviteLanding(code: string): Promise<InviteLandingDTO | null> {
   const [row] = await db
@@ -24,7 +25,7 @@ export async function findInviteLanding(code: string): Promise<InviteLandingDTO 
     })
     .from(events)
     .innerJoin(users, eq(users.id, events.organizerId))
-    .where(eq(events.inviteCode, code))
+    .where(and(eq(events.inviteCode, code), isNull(events.hiddenAt)))
     .limit(1);
   return row ? toInviteLanding(row) : null;
 }

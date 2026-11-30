@@ -16,6 +16,8 @@ export interface ViewerContext {
   viaInvite: boolean;
   /** Viewer and organiser block each other (either direction). */
   blocked: boolean;
+  /** An admin hid the event (events.hidden_at). Gone for everyone, organiser included. */
+  hidden: boolean;
 }
 
 /**
@@ -32,6 +34,7 @@ export function isActiveRsvp(myStatus: RSVPStatus | null, rejected: boolean): bo
  * hidden from the feed and radar for non-members (AGENTS.md rule 6).
  */
 export function canViewEvent(c: ViewerContext): boolean {
+  if (c.hidden) return false;
   if (c.viewerId === c.organizerId) return true;
   if (c.blocked) return false;
   if (c.viaInvite || isActiveRsvp(c.myStatus, c.rejected)) return true;

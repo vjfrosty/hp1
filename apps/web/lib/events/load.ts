@@ -73,6 +73,7 @@ export async function getEventAccess(
     isGroupMember,
     viaInvite: inviteCodeMatches(opts.inviteCode, event.inviteCode),
     blocked: Boolean(block),
+    hidden: event.hiddenAt !== null,
   };
   const canView = canViewEvent(ctx);
   if (!canView) return null;

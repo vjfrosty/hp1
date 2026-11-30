@@ -16,6 +16,10 @@ export const LIMITS = {
   createEvent: [10, 86400],
   /** Reports filed per user. */
   report: [20, 86400],
+  /** Block and unblock per user. */
+  block: [60, 3600],
+  /** Admin moderation decisions per admin. */
+  moderation: [300, 3600],
   /** Invite-code lookups per IP. */
   inviteLookup: [60, 3600],
   /** Single-shot AI endpoints per user. */

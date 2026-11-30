@@ -19,6 +19,7 @@ const ctx = (o: Partial<ViewerContext>): ViewerContext => ({
   isGroupMember: false,
   viaInvite: false,
   blocked: false,
+  hidden: false,
   ...o,
 });
 

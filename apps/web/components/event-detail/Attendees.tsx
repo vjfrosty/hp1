@@ -1,17 +1,16 @@
 "use client";
 
-import { Lock, UserX } from "lucide-react";
+import { Lock } from "lucide-react";
 import type { PublicEvent } from "@hp1/shared";
 
-import { useToast } from "@/components/ui/toast";
+import { BlockButton } from "@/components/safety/BlockButton";
+import { ReportButton } from "@/components/safety/ReportDialog";
 
 import { Avatar } from "./Avatar";
 import { type GroupedAttendees, roleTitle } from "./helpers";
 
 /** "Кой е на масата". The full list arrives only for the organiser and confirmed attendees. */
 export function Attendees({ event, groups, meId }: { event: PublicEvent; groups: GroupedAttendees; meId: string | undefined }) {
-  const { show } = useToast();
-
   return (
     <div className="space-y-5 rounded-2xl border border-line bg-surface p-5">
       <div className="flex items-baseline justify-between">
@@ -50,16 +49,11 @@ export function Attendees({ event, groups, meId }: { event: PublicEvent; groups:
                       {details && <p className="truncate text-xs text-ink-muted">{details}</p>}
                     </div>
                   </div>
-                  {att.id !== meId && (
-                    <button
-                      type="button"
-                      onClick={() => show("Скоро: блокирането идва в следващата версия.")}
-                      className="shrink-0 text-xs text-ink-muted hover:text-burgundy"
-                      title="Блокирай потребител"
-                      aria-label={`Блокирай ${att.nickname}`}
-                    >
-                      <UserX className="h-4 w-4" />
-                    </button>
+                  {meId && att.id !== meId && (
+                    <div className="flex shrink-0 items-center gap-3">
+                      <ReportButton target={{ type: "user", id: att.id, name: att.nickname }} />
+                      <BlockButton user={att} />
+                    </div>
                   )}
                 </li>
               );

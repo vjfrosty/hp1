@@ -49,7 +49,7 @@ test("counts and myStatus", () => {
 });
 
 const ctx = (o: Partial<ViewerContext>): ViewerContext => ({
-  viewerId: "v", organizerId: ORG, isPrivate: false, friendsOnly: false, myStatus: null, rejected: false, isGroupMember: false, viaInvite: false, blocked: false, ...o,
+  viewerId: "v", organizerId: ORG, isPrivate: false, friendsOnly: false, myStatus: null, rejected: false, isGroupMember: false, viaInvite: false, blocked: false, hidden: false, ...o,
 });
 
 test("canViewEvent: privacy and blocks", () => {
