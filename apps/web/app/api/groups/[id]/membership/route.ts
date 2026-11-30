@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 
-import { forbidden, notFound, privateJson, uuidParam } from "@/lib/api/route";
+import { ageRequired, notFound, privateJson, uuidParam } from "@/lib/api/route";
 import { requireUser } from "@/lib/auth/current-user";
 import { groupExists, loadGroup } from "@/lib/community/groups";
 import { limitWrite } from "@/lib/community/limits";
@@ -24,7 +24,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
     .where(and(eq(groupMembers.groupId, id), eq(groupMembers.userId, auth.user.id)))
     .returning({ userId: groupMembers.userId });
   if (left.length === 0) {
-    if (!auth.user.ageConfirmedAt) return forbidden("Age confirmation required");
+    if (!auth.user.ageConfirmedAt) return ageRequired();
     await db.insert(groupMembers).values({ groupId: id, userId: auth.user.id }).onConflictDoNothing();
   }
   return privateJson(await loadGroup(auth.user.id, id));

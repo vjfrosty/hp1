@@ -46,8 +46,18 @@ export function Chat({
     e.preventDefault();
     const value = text.trim();
     if (!value || readOnly) return;
-    send.mutate({ text: value }, { onError });
+    // Clear now (the message shows optimistically); on failure put the draft
+    // back unless the user has already started typing a new one.
     setText("");
+    send.mutate(
+      { text: value },
+      {
+        onError: (err) => {
+          setText((current) => current || value);
+          showError(err);
+        },
+      },
+    );
   };
 
   return (

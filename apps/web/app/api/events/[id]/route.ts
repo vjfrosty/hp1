@@ -5,6 +5,7 @@ import { badRequest, conflict, forbidden, notFound, parseBody, privateJson, uuid
 import { requireUser } from "@/lib/auth/current-user";
 import { events } from "@/lib/db/schema";
 import { withTransaction } from "@/lib/db/tx";
+import { inviteDecidesAccess } from "@/lib/events/access";
 import { isInviteCodeShape } from "@/lib/events/invite";
 import { limitInviteLookup } from "@/lib/events/invite-limit";
 import { getEventAccess, serializeEvent } from "@/lib/events/load";
@@ -23,14 +24,16 @@ export async function GET(req: Request, ctx: Ctx) {
   if (!id) return notFound();
 
   const invite = new URL(req.url).searchParams.get("invite") ?? undefined;
-  if (invite !== undefined) {
-    // Invite lookups are rate-limited per IP and per user (AGENTS.md rule 9).
-    const limited = await limitInviteLookup(req, auth.user.id);
-    if (limited) return limited;
-  }
   const inviteCode = invite && isInviteCodeShape(invite) ? invite : undefined;
 
   const access = await getEventAccess(id, auth.user.id, { inviteCode });
+  // Invite lookups are rate-limited per IP and per user (AGENTS.md rule 9), but
+  // only when the code decides access. The limit runs before any answer, so a
+  // guesser over the limit gets 429 whether the code was right or not.
+  if (invite !== undefined && inviteDecidesAccess(access?.ctx ?? null)) {
+    const limited = await limitInviteLookup(req, auth.user.id);
+    if (limited) return limited;
+  }
   if (!access) return notFound("Сбирката не е намерена");
   return privateJson(await serializeEvent(access.event, auth.user.id));
 }

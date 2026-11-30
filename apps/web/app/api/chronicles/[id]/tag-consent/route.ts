@@ -1,7 +1,7 @@
 import { tagConsentSchema, type TagConsentResult } from "@hp1/shared";
 import { and, eq, sql } from "drizzle-orm";
 
-import { forbidden, notFound, parseBody, privateJson, uuidParam } from "@/lib/api/route";
+import { ageRequired, notFound, parseBody, privateJson, uuidParam } from "@/lib/api/route";
 import { requireUser } from "@/lib/auth/current-user";
 import { limitWrite } from "@/lib/community/limits";
 import { db } from "@/lib/db";
@@ -30,7 +30,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return privateJson({ status: "removed" } satisfies TagConsentResult);
   }
 
-  if (!auth.user.ageConfirmedAt) return forbidden("Age confirmation required");
+  if (!auth.user.ageConfirmedAt) return ageRequired();
   const updated = await db
     .update(chronicleTags)
     .set({ consentGivenAt: sql`coalesce(${chronicleTags.consentGivenAt}, now())` })

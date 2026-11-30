@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import type { UserSummary } from '../api/events';
 import { BULGARIAN_CITIES, HUMOROUS_ROLES, INTEREST_OPTIONS, MEZE_PREFERENCES, VENUE_TYPES } from '../bulgaria';
+import { IMAGE_URL_ERROR, isAllowedImageUrl } from '../images';
 import type { CompanySizePref, HumorousRoleId, VenueType } from '../types';
 
 // ─── shared pieces ───────────────────────────────────────────────────────────
@@ -137,7 +138,7 @@ export const createChronicleSchema = z
     city: cityName,
     officialDecision: z.string().trim().max(280).default(''),
     story: z.string().trim().max(4000).default(''),
-    photoUrl: z.url({ protocol: /^https$/ }).max(2048).nullish(),
+    photoUrl: z.string().trim().max(2048).refine(isAllowedImageUrl, { message: IMAGE_URL_ERROR }).nullish(),
     visibility: z.enum(CHRONICLE_VISIBILITIES),
     consentConfirmed: z.boolean().default(false),
     taggedUserIds: z
@@ -151,7 +152,7 @@ export const createChronicleSchema = z
     path: ['consentConfirmed'],
   })
   .refine((c) => c.visibility !== 'group' || Boolean(c.groupId), {
-    message: 'groupId is required for group visibility',
+    message: 'Избери дружина за видимост „Само дружината“.',
     path: ['groupId'],
   });
 export type CreateChronicleInput = z.input<typeof createChronicleSchema>;
@@ -215,7 +216,7 @@ export const createWisdomSchema = z
     groupId: uuid.nullish(),
   })
   .refine((w) => !w.sharedToGroup || Boolean(w.groupId), {
-    message: 'groupId is required when sharedToGroup is true',
+    message: 'Избери дружина, за да споделиш в нея.',
     path: ['groupId'],
   });
 export type CreateWisdomInput = z.input<typeof createWisdomSchema>;

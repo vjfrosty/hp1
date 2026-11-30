@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { errorJson } from "@/lib/api/route";
 import { db } from "@/lib/db";
 
 export interface RateLimitResult {
@@ -55,10 +56,7 @@ export async function rateLimit(
 }
 
 export function tooManyRequests(retryAfter: number): Response {
-  return Response.json(
-    { error: "Too many requests — please try again later." },
-    { status: 429, headers: { "Retry-After": String(Math.max(1, retryAfter)) } },
-  );
+  return errorJson(429, "rate_limited", undefined, { headers: { "Retry-After": String(Math.max(1, retryAfter)) } });
 }
 
 /** Best-effort client IP from proxy headers (Vercel sets x-forwarded-for). */

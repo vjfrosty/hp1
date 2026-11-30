@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
   const city = new URL(req.url).searchParams.get("city")?.trim() || undefined;
-  if (city && !BULGARIAN_CITIES.some((c) => c.name === city)) return badRequest("city: unknown city");
+  if (city && !BULGARIAN_CITIES.some((c) => c.name === city)) return badRequest("Непознат град");
   return privateJson(await loadGroups(auth.user.id, { city }));
 }
 

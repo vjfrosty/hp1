@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
   const groupId = new URL(req.url).searchParams.get("groupId") ?? undefined;
-  if (groupId && !uuidParam(groupId)) return badRequest("groupId: invalid");
+  if (groupId && !uuidParam(groupId)) return badRequest();
   return privateJson(await loadWisdom(auth.user.id, { groupId }));
 }
 
@@ -41,13 +41,13 @@ export async function POST(req: Request) {
   }
   if (w.quotedUserId && w.quotedUserId !== me.id) {
     const blocked = await blockedUserIds(me.id);
-    if (blocked.has(w.quotedUserId)) return badRequest("quotedUserId: cannot quote this user");
+    if (blocked.has(w.quotedUserId)) return badRequest("Не можеш да цитираш този човек.");
     const found = await db
       .select({ id: users.id })
       .from(users)
       .where(and(eq(users.id, w.quotedUserId), isNull(users.deletedAt)))
       .limit(1);
-    if (found.length === 0) return badRequest("quotedUserId: unknown user");
+    if (found.length === 0) return badRequest("Няма такъв участник.");
   }
 
   // Consent belongs to the quoted person, never the author: a quote about

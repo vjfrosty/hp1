@@ -19,5 +19,11 @@ export function AgeGate() {
   });
 
   if (!me.data || me.data.ageConfirmed) return null;
-  return <AgeGateModal onConfirm={() => confirm.mutate()} />;
+  return (
+    <AgeGateModal
+      onConfirm={() => confirm.mutate()}
+      pending={confirm.isPending}
+      error={confirm.error ? confirm.error.message : null}
+    />
+  );
 }

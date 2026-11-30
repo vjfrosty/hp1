@@ -1,4 +1,5 @@
 import type { ChronicleVisibility, CreateChronicleInput, CreateWisdomInput, WisdomDTO } from "@hp1/shared";
+import { IMAGE_URL_ERROR, isAllowedImageUrl } from "@hp1/shared";
 
 /** Pure form-to-request mapping for the chronicle and wisdom forms (tested). */
 
@@ -17,21 +18,13 @@ export interface ChronicleFormState {
 
 export type FormResult<T> = { ok: true; input: T } | { ok: false; error: string };
 
-export function isHttpsUrl(value: string): boolean {
-  try {
-    return new URL(value).protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
 export function buildChronicleInput(f: ChronicleFormState): FormResult<CreateChronicleInput> {
   const decision = f.officialDecision.trim();
   const story = f.story.trim();
   const photoUrl = f.photoUrl.trim();
   if (!decision && !story) return { ok: false, error: "Запиши поне решение или кратка история." };
   if (!f.city) return { ok: false, error: "Избери град." };
-  if (photoUrl && !isHttpsUrl(photoUrl)) return { ok: false, error: "Снимката трябва да е https:// адрес." };
+  if (photoUrl && !isAllowedImageUrl(photoUrl)) return { ok: false, error: IMAGE_URL_ERROR };
   if (f.visibility === "group" && !f.groupId) return { ok: false, error: "Избери дружина за видимост „Само дружината“." };
   const needsConsent = Boolean(photoUrl) || f.taggedUserIds.length > 0;
   if (needsConsent && !f.consentConfirmed) {
