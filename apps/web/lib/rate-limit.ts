@@ -62,7 +62,7 @@ export function tooManyRequests(retryAfter: number): Response {
 }
 
 /** Best-effort client IP from proxy headers (Vercel sets x-forwarded-for). */
-export function clientIp(req: Request): string {
+export function clientIp(req: { headers: Pick<Headers, "get"> }): string {
   const fwd = req.headers.get("x-forwarded-for");
   return fwd?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
 }

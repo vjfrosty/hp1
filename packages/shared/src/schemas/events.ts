@@ -67,6 +67,9 @@ export const updateEventSchema = z
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Няма промени' });
 export type UpdateEventInput = z.input<typeof updateEventSchema>;
 
+/** An event invite code as `newInviteCode()` makes it: URL-safe letters and digits (AGENTS.md rule 6). */
+export const inviteCodeSchema = z.string().regex(/^[A-Za-z0-9]{10,32}$/);
+
 /** POST /api/events/[id]/rsvp. `pending_approval` is decided by the server. */
 export const rsvpSchema = z.object({
   status: z.enum(['confirmed', 'maybe', 'declined']),

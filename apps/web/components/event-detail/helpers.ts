@@ -58,10 +58,15 @@ export function stickerText(id: string | null | undefined): string | null {
   return s ? `${s.symbol} ${s.label}` : null;
 }
 
-/** Invite link for a private event. Only the organiser receives `inviteCode`. */
+/**
+ * With a code: the public invite landing (`/i/[code]`), which opens for
+ * signed-out friends too. Without: the plain event page. Only the organiser
+ * receives `inviteCode`.
+ */
 export function inviteUrl(origin: string, eventId: string, inviteCode?: string): string {
-  const path = `${origin}/events/${encodeURIComponent(eventId)}`;
-  return inviteCode ? `${path}?invite=${encodeURIComponent(inviteCode)}` : path;
+  return inviteCode
+    ? `${origin}/i/${encodeURIComponent(inviteCode)}`
+    : `${origin}/events/${encodeURIComponent(eventId)}`;
 }
 
 /**
