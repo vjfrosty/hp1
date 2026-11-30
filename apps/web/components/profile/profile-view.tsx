@@ -10,7 +10,7 @@ import {
   VENUE_TYPES,
   type ProfileDTO,
 } from "@hp1/shared";
-import { Award, Car, Download, Radar, Shield, Trash2, UserCheck } from "lucide-react";
+import { Award, Car, Radar, Shield, UserCheck } from "lucide-react";
 import { useState } from "react";
 
 import { Avatar, ErrorState, Skeleton, inputClass, labelClass, primaryButton } from "@/components/groups/ui";
@@ -18,6 +18,7 @@ import { PWAInstallButton } from "@/components/pwa/PWAInstallButton";
 import { useToast } from "@/components/ui/toast";
 import { useProfile, useUpdateProfile } from "@/hooks/api/community";
 
+import { GdprActions } from "./gdpr-actions";
 import { formFromProfile, neighborhoodsFor, profileFormError, profilePatch, toggleIn, type ProfileForm } from "./profile-form";
 
 /** „Ракиен паспорт“ (legacy ProfileView). */
@@ -355,7 +356,7 @@ function BadgesCard({ earned }: { earned: string[] }) {
   );
 }
 
-/** Blocked users and GDPR export/delete ship in phase 3; buttons only announce that. */
+/** Blocked users ship with the safety PR; that button only announces it. */
 function PrivacyCard() {
   const { show } = useToast();
   const soon = () => show("Скоро");
@@ -382,24 +383,7 @@ function PrivacyCard() {
         <p className="text-xs text-ink-muted">Списъкът с блокирани профили идва скоро.</p>
       </div>
 
-      <div className="space-y-2.5 border-t border-line pt-4">
-        <button
-          type="button"
-          onClick={soon}
-          className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-line bg-canvas px-4 py-2.5 text-xs font-semibold text-ink hover:bg-surface-muted"
-        >
-          <Download className="h-4 w-4" />
-          Изтегли моите данни (GDPR JSON)
-        </button>
-        <button
-          type="button"
-          onClick={soon}
-          className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-burgundy/40 px-4 py-2.5 text-xs font-semibold text-burgundy hover:bg-burgundy/10"
-        >
-          <Trash2 className="h-4 w-4" />
-          Изтрий профила и личните данни
-        </button>
-      </div>
+      <GdprActions />
     </section>
   );
 }

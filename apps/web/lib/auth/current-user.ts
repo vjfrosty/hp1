@@ -22,11 +22,14 @@ export function isServerAuthConfigured(): boolean {
  * (AGENTS.md rule 1). Every protected route handler calls this itself; the
  * proxy is not the authority for the API.
  */
-export async function requireUser(): Promise<AuthResult> {
+export async function requireUser(opts: { allowDeleted?: boolean } = {}): Promise<AuthResult> {
   if (!isServerAuthConfigured()) return { ok: false, response: authNotConfigured() };
   const { userId } = await auth();
   if (!userId) return { ok: false, response: unauthorized() };
   const user = await getOrCreateUser(userId);
+  // An erased account (GDPR delete) is a tombstone, not a user. Only the
+  // delete route itself lets it through, to retry the Clerk deletion.
+  if (user.deletedAt && !opts.allowDeleted) return { ok: false, response: unauthorized() };
   return { ok: true, user };
 }
 

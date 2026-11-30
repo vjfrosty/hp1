@@ -1,7 +1,8 @@
 import { verifyWebhook } from "@clerk/nextjs/webhooks";
 import type { NextRequest } from "next/server";
 
-import { deleteByClerkId, syncFromClerk } from "@/lib/db/users";
+import { syncFromClerk } from "@/lib/db/users";
+import { deleteAccountByClerkId } from "@/lib/gdpr/cleanup";
 
 /**
  * Clerk → local users sync. Public in proxy.ts; authenticated by the Svix
@@ -32,7 +33,9 @@ export async function POST(req: NextRequest) {
       break;
     }
     case "user.deleted": {
-      if (evt.data.id) await deleteByClerkId(evt.data.id);
+      // Same cleanup as DELETE /api/me. Idempotent, so the webhook that
+      // follows an in-app delete, or a Svix retry, changes nothing.
+      if (evt.data.id) await deleteAccountByClerkId(evt.data.id);
       break;
     }
   }

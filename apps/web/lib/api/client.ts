@@ -84,6 +84,13 @@ export async function getJson<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
+/** A file download (e.g. the GDPR export), with the same error mapping as getJson. */
+export async function getBlob(path: string): Promise<Blob> {
+  const response = await request(path, { cache: "no-store" });
+  if (!response.ok) throw await failure(response);
+  return response.blob();
+}
+
 export async function sendJson<T>(path: string, method: "POST" | "PATCH" | "PUT" | "DELETE", body?: unknown): Promise<T> {
   // Offline is read-only: fail now rather than send a write the user has forgotten about.
   if (typeof navigator !== "undefined" && !navigator.onLine) throw new OfflineError();
