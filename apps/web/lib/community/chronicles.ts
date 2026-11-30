@@ -158,13 +158,15 @@ export async function loadChronicle(viewerId: string, id: string): Promise<Chron
   return c ?? null;
 }
 
-/** The viewer organised the event or is a confirmed attendee. */
+/** The viewer organised the event or is a confirmed attendee, and the event is not hidden. */
 export async function attendedEvent(eventId: string, userId: string): Promise<boolean> {
   const rows = await db
     .select({ one: sql`1` })
     .from(events)
     .leftJoin(eventAttendees, and(eq(eventAttendees.eventId, events.id), eq(eventAttendees.userId, userId)))
-    .where(and(eq(events.id, eventId), or(eq(events.organizerId, userId), eq(eventAttendees.status, "confirmed"))))
+    .where(
+      and(eq(events.id, eventId), isNull(events.hiddenAt), or(eq(events.organizerId, userId), eq(eventAttendees.status, "confirmed"))),
+    )
     .limit(1);
   return rows.length > 0;
 }

@@ -128,6 +128,7 @@ export async function listEvents(viewerId: string, opts: { city?: string; scope:
           lte(events.startsAt, new Date()),
           gte(events.startsAt, new Date(Date.now() - ATTENDED_WINDOW_MS)),
           isNull(events.cancelledAt),
+          isNull(events.hiddenAt),
           opts.city ? eq(events.city, opts.city) : undefined,
           notBlockedBy(viewerId, events.organizerId),
           or(eq(events.organizerId, viewerId), confirmed),
@@ -157,6 +158,8 @@ export async function listEvents(viewerId: string, opts: { city?: string; scope:
         gte(events.startsAt, new Date(Date.now() - LISTED_AFTER_START_MS)),
         opts.city ? eq(events.city, opts.city) : undefined,
         opts.scope === "radar" ? isNull(events.cancelledAt) : undefined,
+        // Hidden by an admin: gone for everyone, organiser included (canViewEvent).
+        isNull(events.hiddenAt),
         notBlockedBy(viewerId, events.organizerId),
         visible,
       ),

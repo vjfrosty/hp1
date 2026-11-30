@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextFetchEvent, NextRequest } from "next/server";
 
 import { SIGN_IN_URL, SIGN_UP_URL, isClerkConfigured } from "@/lib/auth/config";
+import { isAdminFromClaims, parseAdminIds } from "@/lib/safety/rules";
 
 /**
  * Request-time page gate (ported from DentAnnotate `proxy.ts`).
@@ -25,6 +26,11 @@ const PUBLIC_PATTERNS = [
   "/offline",
 ];
 
+/** Pages only an admin may open. The API under /api/admin checks again (requireAdmin). */
+function isAdminPage(pathname: string): boolean {
+  return pathname === "/admin" || pathname.startsWith("/admin/");
+}
+
 function isPublic(pathname: string): boolean {
   if (pathname === "/") return true;
   return PUBLIC_PATTERNS.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -42,8 +48,13 @@ async function clerkHandler(): Promise<Handler> {
   const { clerkMiddleware } = await import("@clerk/nextjs/server");
   handler = clerkMiddleware(
     async (auth, request) => {
-      if (!isPublic(request.nextUrl.pathname)) {
-        await auth.protect();
+      const { pathname } = request.nextUrl;
+      if (!isPublic(pathname)) {
+        const { userId, sessionClaims } = await auth.protect();
+        // Non-admins get the feed, not a hint that the page exists.
+        if (isAdminPage(pathname) && !isAdminFromClaims(userId, sessionClaims, parseAdminIds(process.env.ADMIN_USER_IDS))) {
+          return NextResponse.redirect(new URL("/feed", request.url));
+        }
       }
     },
     // Without these, signed-out visitors go to Clerk's hosted portal.

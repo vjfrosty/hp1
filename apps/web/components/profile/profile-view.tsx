@@ -20,6 +20,7 @@ import { useProfile, useUpdateProfile } from "@/hooks/api/community";
 
 import { GdprActions } from "./gdpr-actions";
 import { formFromProfile, neighborhoodsFor, profileFormError, profilePatch, toggleIn, type ProfileForm } from "./profile-form";
+import { AdminQueueLink, BlockedList, MyReportsCard } from "./safety-cards";
 
 /** „Ракиен паспорт“ (legacy ProfileView). */
 export function ProfileView() {
@@ -66,6 +67,8 @@ export function ProfileView() {
         <div className="space-y-6 lg:col-span-5">
           <BadgesCard earned={p.earnedBadges} />
           <PrivacyCard />
+          <MyReportsCard />
+          <AdminQueueLink />
         </div>
       </div>
     </div>
@@ -356,10 +359,8 @@ function BadgesCard({ earned }: { earned: string[] }) {
   );
 }
 
-/** Blocked users ship with the safety PR; that button only announces it. */
+/** Safety notes, the blocked list, and the GDPR export/delete actions. */
 function PrivacyCard() {
-  const { show } = useToast();
-  const soon = () => show("Скоро");
 
   return (
     <section className="space-y-4 rounded-2xl border border-line bg-surface p-6">
@@ -373,15 +374,7 @@ function PrivacyCard() {
         <li>• Напомняне: Ако шофираш, избери безалкохолно.</li>
       </ul>
 
-      <div className="space-y-2 border-t border-line pt-3">
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold text-ink">Блокирани профили</p>
-          <button type="button" onClick={soon} className="text-xs font-semibold text-tavern hover:underline">
-            Управлявай
-          </button>
-        </div>
-        <p className="text-xs text-ink-muted">Списъкът с блокирани профили идва скоро.</p>
-      </div>
+      <BlockedList />
 
       <GdprActions />
     </section>

@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Flag, Share2 } from "lucide-react";
+import { ArrowLeft, Share2 } from "lucide-react";
 import type { PublicEvent } from "@hp1/shared";
 
+import { ReportButton } from "@/components/safety/ReportDialog";
 import { useToast } from "@/components/ui/toast";
 
 import { shareableUrl } from "./helpers";
 
-/** Top action row: back, share / invite link, report (phase 3). */
+/** Top action row: back, share / invite link, report. */
 export function SharePanel({ event }: { event: PublicEvent }) {
   const { show } = useToast();
 
@@ -58,15 +59,11 @@ export function SharePanel({ event }: { event: PublicEvent }) {
         )}
 
         {!event.viewerIsOrganizer && (
-          <button
-            type="button"
-            onClick={() => show("Скоро: сигналите за модерация идват в следващата версия.")}
+          <ReportButton
+            target={{ type: "event", id: event.id, name: event.title }}
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-medium text-ink-muted hover:text-burgundy"
-            aria-label="Докладвай сбирката"
-          >
-            <Flag className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Докладвай</span>
-          </button>
+            label={<span className="hidden sm:inline">Докладвай</span>}
+          />
         )}
       </div>
     </div>
