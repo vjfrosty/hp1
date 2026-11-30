@@ -63,7 +63,7 @@ export function buildProfileUpdate(
 
   if (patch.nickname !== undefined) {
     const nickname = patch.nickname.trim();
-    if (nickname.length < 2 || nickname.length > 40) return { ok: false, error: "nickname: 2–40 characters" };
+    if (nickname.length < 2 || nickname.length > 40) return { ok: false, error: "Прякорът трябва да е между 2 и 40 знака." };
     set.nickname = nickname;
     set.avatarInitials = initialsOf(nickname);
   }
@@ -76,12 +76,12 @@ export function buildProfileUpdate(
   if (patch.city !== undefined || patch.neighborhood !== undefined) {
     const city = patch.city ?? current.city;
     const cityInfo = city ? BULGARIAN_CITIES.find((c) => c.name === city) : undefined;
-    if (patch.city !== undefined && !cityInfo) return { ok: false, error: "city: unknown city" };
+    if (patch.city !== undefined && !cityInfo) return { ok: false, error: "Непознат град" };
     const fits = (n: string | null) => n !== null && cityInfo?.neighborhoods.some((h) => h.name === n) === true;
 
     if (patch.neighborhood !== undefined) {
       const hood = patch.neighborhood?.trim() || null;
-      if (hood !== null && !fits(hood)) return { ok: false, error: "neighborhood: not in this city" };
+      if (hood !== null && !fits(hood)) return { ok: false, error: "Кварталът не е в този град." };
       set.neighborhood = hood;
     } else if (!fits(current.neighborhood)) {
       set.neighborhood = null;

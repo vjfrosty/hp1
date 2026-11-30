@@ -2,23 +2,22 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { ProfileDTO, WisdomDTO } from "../../../packages/shared/src/index.ts";
-import { createChronicleSchema, createQuorumSlotSchema, createWisdomSchema, profilePatchSchema } from "../../../packages/shared/src/index.ts";
+import {
+  IMAGE_URL_ERROR,
+  createChronicleSchema,
+  createQuorumSlotSchema,
+  createWisdomSchema,
+  profilePatchSchema,
+} from "../../../packages/shared/src/index.ts";
 import {
   buildChronicleInput,
   buildWisdomInput,
-  isHttpsUrl,
   wisdomNeedsMyConsent,
   wisdomPending,
   type ChronicleFormState,
 } from "../components/chronicle/chronicle-form.ts";
-import {
-  quorumSlotTimeError,
-  slotDayLabel,
-  sofiaDatePlusDays,
-  sofiaLocalToIso,
-  sofiaOffsetMinutes,
-  sofiaToday,
-} from "../components/groups/quorum-time.ts";
+import { sofiaLocalToIso, sofiaOffsetMinutes } from "../../../packages/shared/src/time.ts";
+import { quorumSlotTimeError, slotDayLabel, sofiaDatePlusDays, sofiaToday } from "../components/groups/quorum-time.ts";
 import { formFromProfile, neighborhoodsFor, profileFormError, profilePatch, toggleIn } from "../components/profile/profile-form.ts";
 
 // ─── quorum time ─────────────────────────────────────────────────────────────
@@ -99,18 +98,20 @@ test("buildChronicleInput: photo or tags require consent", () => {
   assert.equal(buildChronicleInput(withTag).ok, false);
   const ok = buildChronicleInput({ ...withTag, consentConfirmed: true });
   assert.ok(ok.ok && createChronicleSchema.safeParse(ok.input).success);
-  assert.equal(buildChronicleInput({ ...baseChronicle, photoUrl: "https://x.bg/a.jpg" }).ok, false);
+  assert.equal(buildChronicleInput({ ...baseChronicle, photoUrl: "https://images.unsplash.com/a.jpg" }).ok, false);
 });
 
-test("buildChronicleInput: https photos only, group visibility needs a group, needs content", () => {
-  const http = buildChronicleInput({ ...baseChronicle, photoUrl: "http://x.bg/a.jpg", consentConfirmed: true });
-  assert.deepEqual(http, { ok: false, error: "Снимката трябва да е https:// адрес." });
+test("buildChronicleInput: allow-listed photos only, group visibility needs a group, needs content", () => {
+  for (const photoUrl of ["http://images.unsplash.com/a.jpg", "https://x.bg/a.jpg"]) {
+    const r = buildChronicleInput({ ...baseChronicle, photoUrl, consentConfirmed: true });
+    assert.deepEqual(r, { ok: false, error: IMAGE_URL_ERROR });
+  }
+  const ok = buildChronicleInput({ ...baseChronicle, photoUrl: "https://images.unsplash.com/a.jpg", consentConfirmed: true });
+  assert.ok(ok.ok && createChronicleSchema.safeParse(ok.input).success);
   assert.equal(buildChronicleInput({ ...baseChronicle, visibility: "group" }).ok, false);
   const grp = buildChronicleInput({ ...baseChronicle, visibility: "group", groupId: UUID });
   assert.ok(grp.ok && createChronicleSchema.safeParse(grp.input).success);
   assert.equal(buildChronicleInput({ ...baseChronicle, officialDecision: " ", story: "" }).ok, false);
-  assert.equal(isHttpsUrl("https://a.bg"), true);
-  assert.equal(isHttpsUrl("javascript:alert(1)"), false);
 });
 
 // ─── wisdom ──────────────────────────────────────────────────────────────────

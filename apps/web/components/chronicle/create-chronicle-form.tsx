@@ -1,6 +1,6 @@
 "use client";
 
-import { BULGARIAN_CITIES, type ChronicleVisibility } from "@hp1/shared";
+import { BULGARIAN_CITIES, IMAGE_HOSTS, type ChronicleVisibility } from "@hp1/shared";
 import { useMemo, useState } from "react";
 
 import { CitySelect, inputClass, labelClass, primaryButton, secondaryButton } from "@/components/groups/ui";
@@ -165,16 +165,16 @@ export function CreateChronicleForm({ onDone }: { onDone: () => void }) {
 
       <div>
         <label htmlFor="c-photo" className={labelClass}>
-          Снимка (https адрес)
+          Снимка (адрес от {IMAGE_HOSTS.join(", ")})
         </label>
         <input
           id="c-photo"
-          type="url"
+          type="text"
           inputMode="url"
           value={photoUrl}
           maxLength={2048}
           onChange={(e) => setPhotoUrl(e.target.value)}
-          placeholder="https://…"
+          placeholder={`https://${IMAGE_HOSTS[0]}/…`}
           className={`mt-1 ${inputClass}`}
         />
         <p className="mt-1 text-xs text-ink-muted">Качване на снимки от телефона — скоро.</p>

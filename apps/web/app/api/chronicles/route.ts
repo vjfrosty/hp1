@@ -23,9 +23,9 @@ export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const beforeRaw = params.get("before");
   const before = beforeRaw ? new Date(beforeRaw) : undefined;
-  if (before && Number.isNaN(before.getTime())) return badRequest("before: invalid date");
+  if (before && Number.isNaN(before.getTime())) return badRequest();
   const groupId = params.get("groupId") ?? undefined;
-  if (groupId && !uuidParam(groupId)) return badRequest("groupId: invalid");
+  if (groupId && !uuidParam(groupId)) return badRequest();
   return privateJson(await loadChronicles(auth.user.id, { before, groupId }));
 }
 
@@ -51,12 +51,12 @@ export async function POST(req: Request) {
   const tagIds = c.taggedUserIds.filter((id) => id !== me.id);
   if (tagIds.length > 0) {
     const blocked = await blockedUserIds(me.id);
-    if (tagIds.some((id) => blocked.has(id))) return badRequest("taggedUserIds: cannot tag this user");
+    if (tagIds.some((id) => blocked.has(id))) return badRequest("Не можеш да отбележиш този човек.");
     const found = await db
       .select({ id: users.id })
       .from(users)
       .where(and(inArray(users.id, tagIds), isNull(users.deletedAt)));
-    if (found.length !== tagIds.length) return badRequest("taggedUserIds: unknown user");
+    if (found.length !== tagIds.length) return badRequest("Няма такъв участник.");
   }
 
   const title = c.title || "Вечерна сбирка";

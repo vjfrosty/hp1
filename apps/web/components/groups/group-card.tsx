@@ -1,7 +1,7 @@
 "use client";
 
 import type { GroupDTO } from "@hp1/shared";
-import { sofiaTime } from "@hp1/shared";
+import { sofiaLocalToIso, sofiaTime } from "@hp1/shared";
 import { CalendarCheck, Check, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -14,7 +14,6 @@ import {
   quorumSlotTimeError,
   slotDayLabel,
   sofiaDatePlusDays,
-  sofiaLocalToIso,
   sofiaToday,
 } from "./quorum-time";
 import { Avatar, inputClass, labelClass, primaryButton, secondaryButton } from "./ui";

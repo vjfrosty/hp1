@@ -5,9 +5,12 @@ import { ShieldCheck, Car } from 'lucide-react';
 
 interface AgeGateModalProps {
   onConfirm: () => void;
+  pending?: boolean;
+  /** Bulgarian text of the last failed attempt, shown above the button. */
+  error?: string | null;
 }
 
-export const AgeGateModal: React.FC<AgeGateModalProps> = ({ onConfirm }) => {
+export const AgeGateModal: React.FC<AgeGateModalProps> = ({ onConfirm, pending = false, error = null }) => {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#1E1915]/75 p-4 backdrop-blur-sm"
@@ -52,12 +55,19 @@ export const AgeGateModal: React.FC<AgeGateModalProps> = ({ onConfirm }) => {
           </div>
         </div>
 
+        {error && (
+          <p role="alert" className="mt-5 rounded-xl bg-[#7C232B]/10 px-4 py-3 text-sm font-semibold text-[#7C232B]">
+            {error}
+          </p>
+        )}
+
         <button
           type="button"
           onClick={onConfirm}
-          className="mt-6 w-full rounded-xl bg-[#1C4532] px-5 py-3.5 text-sm font-semibold text-[#F7F3EC] hover:bg-[#153526] active:scale-[0.99] transition-all min-h-[48px]"
+          disabled={pending}
+          className="mt-6 w-full rounded-xl bg-[#1C4532] px-5 py-3.5 text-sm font-semibold text-[#F7F3EC] hover:bg-[#153526] active:scale-[0.99] transition-all min-h-[48px] disabled:opacity-60"
         >
-          Потвърждавам, че имам 18+ години — влизам в дружината
+          {pending ? "Записваме…" : "Потвърждавам, че имам 18+ години — влизам в дружината"}
         </button>
 
         <p className="mt-3 text-center text-xs text-[#5D5348]">

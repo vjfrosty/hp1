@@ -20,8 +20,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
               !(error instanceof ApiError && [403, 404].includes(error.status)) &&
               count < 2,
           },
-          // Offline is read-only: never queue writes for later.
-          mutations: { networkMode: "online" },
+          // Offline is read-only (AGENTS.md rule 11). "online" would pause an
+          // offline mutation and replay it on reconnect; "always" runs it now,
+          // so sendJson fails fast with OfflineError and nothing is queued.
+          mutations: { networkMode: "always" },
         },
       }),
   );
