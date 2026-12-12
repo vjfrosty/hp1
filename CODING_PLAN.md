@@ -74,3 +74,19 @@ Each follows the same shape: one change, a unit test at the boundary, and a live
 ## Still unproven after this plan
 
 - Load and cost of 4 s chat polling at real traffic (`RECOMMENDATIONS.md` 2.6). Measure after launch before choosing SSE or WebSockets.
+
+---
+
+## Run results (2026-12-12)
+
+| PR | commit | unit | live |
+|---|---|---|---|
+| H | `cfa4be0` | pass (local-proxy guard test) | seed twice on local DB, counts identical; 6 seeded `/i/<code>` pages show only title, city, date, nickname; bad codes 404 |
+| I | `b51e2b7` | pass (Clerk webhook signature test) | Playwright 10/10 on two runs (fresh and reused DB); closes every phase 3 NOT VERIFIED row |
+
+Bugs the e2e suite found:
+
+- `46d293b`: the service worker never installed in production. The precache glob included `app/globals.css`, which returns 404. Fixed by scoping the globs to `.next/static` and `public`.
+- `0b3fcf0`: admin hide/dismiss showed no result toast or error. Fixed with `mutateAsync`.
+
+The e2e CI job skips until the `CLERK_E2E_SECRET_KEY` and `CLERK_E2E_PUBLISHABLE_KEY` GitHub secrets exist.
