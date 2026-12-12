@@ -4,6 +4,7 @@ import type { ChronicleDTO } from "@hp1/shared";
 import { Heart, ShieldCheck, UserCheck } from "lucide-react";
 
 import { Avatar } from "@/components/groups/ui";
+import { ReportButton } from "@/components/safety/ReportDialog";
 import { useToast } from "@/components/ui/toast";
 import { useTagConsent, useToggleChronicleLike } from "@/hooks/api/community";
 
@@ -71,7 +72,10 @@ export function ChronicleCard({ entry }: { entry: ChronicleDTO }) {
         ) : null}
 
         <div className="flex items-center justify-between border-t border-line/70 pt-3 text-xs text-ink-muted">
-          <span>Записал: {entry.author?.nickname ?? "изтрит профил"}</span>
+          <span className="inline-flex items-center gap-3">
+            Записал: {entry.author?.nickname ?? "изтрит профил"}
+            {!entry.viewerIsAuthor && <ReportButton target={{ type: "chronicle", id: entry.id, name: entry.title }} />}
+          </span>
           <button
             type="button"
             onClick={() => like.mutate(entry.id, { onError: showError })}

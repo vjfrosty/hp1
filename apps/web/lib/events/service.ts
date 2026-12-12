@@ -1,16 +1,27 @@
 import "server-only";
 
 import { and, asc, count, desc, eq, exists, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
-import type { EventScope, PublicEvent, RSVPStatus, UserSummary } from "@hp1/shared";
+import type { EventScope, PublicEvent, UserSummary } from "@hp1/shared";
 
 import { db } from "@/lib/db";
 import { eventAttendees, eventMessages, events, groupMembers, users } from "@/lib/db/schema";
 import { withTransaction } from "@/lib/db/tx";
 import { userSummaryColumns } from "@/lib/db/user-summary";
+import { rateLimit } from "@/lib/rate-limit";
 import { notBlockedBy } from "@/lib/social/blocks";
 
 import type { EventRow } from "./load";
-import { decideStatus, hasFreeSeat, takesSeat, type AttendeeDecision } from "./rules";
+import {
+  JOIN_REQUEST_ANNOUNCE_LIMIT,
+  decideStatus,
+  hasFreeSeat,
+  planRsvp,
+  rsvpAnnouncement,
+  rsvpSystemText,
+  shouldNotifyOrganizer,
+  type AttendeeDecision,
+  type RequestedRsvp,
+} from "./rules";
 import { toPublicEvent, type AttendeeRowLike } from "./serialize";
 
 /** Rate-limit presets for event writes that have no entry in LIMITS. */
@@ -25,7 +36,7 @@ const LISTED_AFTER_START_MS = 6 * 3600 * 1000;
 const ATTENDED_WINDOW_MS = 180 * 86_400_000;
 const LIST_LIMIT = 100;
 
-const attendeeColumns = {
+const attendeeColumns = (viewerId: string) => ({
   ...userSummaryColumns,
   eventId: eventAttendees.eventId,
   status: eventAttendees.status,
@@ -34,7 +45,10 @@ const attendeeColumns = {
   lateMinutes: eventAttendees.lateMinutes,
   excuse: eventAttendees.excuse,
   joinedAt: eventAttendees.joinedAt,
-};
+  // Blocks in both directions, decided in SQL (AGENTS.md rule 5). The row
+  // still counts towards seats; toPublicEvent leaves it out of the list.
+  blockedWithViewer: sql<boolean>`not ${notBlockedBy(viewerId, eventAttendees.userId)}`,
+});
 
 const DELETED_USER = (id: string): UserSummary => ({
   id,
@@ -53,7 +67,7 @@ export async function serializeEvents(rows: EventRow[], viewerId: string): Promi
   const [organizers, attendeeRows] = await Promise.all([
     db.select(userSummaryColumns).from(users).where(inArray(users.id, organizerIds)),
     db
-      .select(attendeeColumns)
+      .select(attendeeColumns(viewerId))
       .from(eventAttendees)
       .innerJoin(users, eq(users.id, eventAttendees.userId))
       .where(inArray(eventAttendees.eventId, eventIds)),
@@ -62,7 +76,7 @@ export async function serializeEvents(rows: EventRow[], viewerId: string): Promi
   const byEvent = new Map<string, AttendeeRowLike[]>();
   for (const { eventId, ...a } of attendeeRows) {
     const list = byEvent.get(eventId) ?? [];
-    list.push(a);
+    list.push({ ...a, blockedWithViewer: Boolean(a.blockedWithViewer) });
     byEvent.set(eventId, list);
   }
   return rows.map((e) =>
@@ -76,12 +90,7 @@ export async function serializeEvents(rows: EventRow[], viewerId: string): Promi
  * radar: active only; mine: organised or RSVP'd (not declined).
  */
 export async function listEvents(viewerId: string, opts: { city?: string; scope: EventScope }): Promise<PublicEvent[]> {
-  const isAttendee = exists(
-    db
-      .select({ one: sql`1` })
-      .from(eventAttendees)
-      .where(and(eq(eventAttendees.eventId, events.id), eq(eventAttendees.userId, viewerId))),
-  );
+  // Same as isActiveRsvp(): a declined or rejected row opens nothing.
   const isActiveAttendee = exists(
     db
       .select({ one: sql`1` })
@@ -119,6 +128,7 @@ export async function listEvents(viewerId: string, opts: { city?: string; scope:
           lte(events.startsAt, new Date()),
           gte(events.startsAt, new Date(Date.now() - ATTENDED_WINDOW_MS)),
           isNull(events.cancelledAt),
+          isNull(events.hiddenAt),
           opts.city ? eq(events.city, opts.city) : undefined,
           notBlockedBy(viewerId, events.organizerId),
           or(eq(events.organizerId, viewerId), confirmed),
@@ -135,7 +145,7 @@ export async function listEvents(viewerId: string, opts: { city?: string; scope:
       ? or(eq(events.organizerId, viewerId), isActiveAttendee)
       : or(
           eq(events.organizerId, viewerId),
-          isAttendee,
+          isActiveAttendee,
           and(eq(events.friendsOnly, true), isGroupMember),
           and(eq(events.friendsOnly, false), eq(events.isPrivate, false)),
         );
@@ -148,6 +158,8 @@ export async function listEvents(viewerId: string, opts: { city?: string; scope:
         gte(events.startsAt, new Date(Date.now() - LISTED_AFTER_START_MS)),
         opts.city ? eq(events.city, opts.city) : undefined,
         opts.scope === "radar" ? isNull(events.cancelledAt) : undefined,
+        // Hidden by an admin: gone for everyone, organiser included (canViewEvent).
+        isNull(events.hiddenAt),
         notBlockedBy(viewerId, events.organizerId),
         visible,
       ),
@@ -202,41 +214,57 @@ export function systemMessage(tx: Tx, eventId: string, text: string, extra: Part
 }
 
 export type SeatResult = { ok: true } | { ok: false; reason: "full" | "gone" | "cancelled" | "not_pending" };
+export type RsvpResult = { ok: true; notifyOrganizer: boolean } | { ok: false; reason: "full" | "gone" | "cancelled" | "rejected" };
 
 /**
- * Stores an RSVP. Capacity is checked and the row written in one transaction,
- * with the event row locked (RECOMMENDATIONS 2.4). `declined` is stored, not
- * deleted, so the excuse stays visible to the table.
+ * Stores an RSVP. The event row and the viewer's own row are locked FOR
+ * UPDATE, and the next status, the seat check and the announcement are all
+ * decided from what is read under those locks (RECOMMENDATIONS 2.4). `declined`
+ * is stored, not deleted, so the excuse stays visible to the table.
  */
 export async function storeRsvp(args: {
   eventId: string;
   userId: string;
-  current: RSVPStatus | null;
-  next: RSVPStatus;
+  nickname: string;
+  requested: RequestedRsvp;
   nonAlcoholic: boolean;
-  lateMinutes: number | null;
-  excuse: string | null;
-  systemText: string;
-}): Promise<SeatResult> {
-  return withTransaction(async (tx) => {
+  lateMinutes?: number;
+  excuse?: string;
+}): Promise<RsvpResult> {
+  return withTransaction(async (tx): Promise<RsvpResult> => {
     const event = await lockEvent(tx, args.eventId);
-    if (!event) return { ok: false, reason: "gone" } as const;
-    if (event.cancelledAt) return { ok: false, reason: "cancelled" } as const;
-    if (takesSeat(args.current, args.next) && !hasFreeSeat(await confirmedCount(tx, args.eventId), event.maxAttendees)) {
-      return { ok: false, reason: "full" } as const;
+    if (!event) return { ok: false, reason: "gone" };
+    if (event.cancelledAt) return { ok: false, reason: "cancelled" };
+    const [row] = await tx
+      .select({ status: eventAttendees.status, rejectedAt: eventAttendees.rejectedAt })
+      .from(eventAttendees)
+      .where(and(eq(eventAttendees.eventId, args.eventId), eq(eventAttendees.userId, args.userId)))
+      .for("update")
+      .limit(1);
+    const plan = planRsvp(event.manualApproval, row ? { status: row.status, rejected: row.rejectedAt !== null } : null, args.requested);
+    if (!plan.ok) return plan;
+    const { current, next } = plan;
+    if (plan.takesSeat && !hasFreeSeat(await confirmedCount(tx, args.eventId), event.maxAttendees)) {
+      return { ok: false, reason: "full" };
     }
     const values = {
-      status: args.next,
+      status: next,
       nonAlcoholic: args.nonAlcoholic,
-      lateMinutes: args.lateMinutes,
-      excuse: args.excuse,
+      lateMinutes: next === "confirmed" ? (args.lateMinutes ?? null) : null,
+      excuse: next === "declined" ? args.excuse || null : null,
     };
     await tx
       .insert(eventAttendees)
       .values({ eventId: args.eventId, userId: args.userId, isOrganizer: false, ...values })
       .onConflictDoUpdate({ target: [eventAttendees.eventId, eventAttendees.userId], set: values });
-    if (args.next !== args.current) await systemMessage(tx, args.eventId, args.systemText);
-    return { ok: true } as const;
+    const knockAllowed =
+      shouldNotifyOrganizer(current, next) &&
+      (await rateLimit(`join-request:${args.eventId}:${args.userId}`, JOIN_REQUEST_ANNOUNCE_LIMIT)).ok;
+    const announce = rsvpAnnouncement(current, next, knockAllowed);
+    if (announce.chatLine) {
+      await systemMessage(tx, args.eventId, rsvpSystemText(args.nickname, next, { lateMinutes: args.lateMinutes, excuse: args.excuse }));
+    }
+    return { ok: true, notifyOrganizer: announce.notifyOrganizer };
   });
 }
 
@@ -265,7 +293,8 @@ export async function storeDecision(args: {
     }
     await tx
       .update(eventAttendees)
-      .set({ status: next })
+      // A rejection is final: rejected_at blocks re-requests (rules.ts planRsvp).
+      .set({ status: next, rejectedAt: args.action === "reject" ? new Date() : null })
       .where(and(eq(eventAttendees.eventId, args.eventId), eq(eventAttendees.userId, args.userId)));
     await systemMessage(tx, args.eventId, args.systemText);
     return { ok: true } as const;

@@ -4,11 +4,11 @@ import { and, eq, or } from "drizzle-orm";
 import type { PublicEvent } from "@hp1/shared";
 
 import { db } from "@/lib/db";
-import { blocks, eventAttendees, events, groupMembers, users } from "@/lib/db/schema";
-import { userSummaryColumns } from "@/lib/db/user-summary";
+import { blocks, eventAttendees, events, groupMembers } from "@/lib/db/schema";
 
 import { canSeePrivateDetails, canViewEvent, type ViewerContext } from "./access";
-import { toPublicEvent, type AttendeeRowLike } from "./serialize";
+import { inviteCodeMatches } from "./invite";
+import { serializeEvents } from "./service";
 
 export type EventRow = typeof events.$inferSelect;
 
@@ -37,7 +37,7 @@ export async function getEventAccess(
   if (!event) return null;
 
   const [mine] = await db
-    .select({ status: eventAttendees.status })
+    .select({ status: eventAttendees.status, rejectedAt: eventAttendees.rejectedAt })
     .from(eventAttendees)
     .where(and(eq(eventAttendees.eventId, eventId), eq(eventAttendees.userId, viewerId)))
     .limit(1);
@@ -69,9 +69,11 @@ export async function getEventAccess(
     isPrivate: event.isPrivate,
     friendsOnly: event.friendsOnly,
     myStatus: mine?.status ?? null,
+    rejected: Boolean(mine?.rejectedAt),
     isGroupMember,
-    viaInvite: Boolean(opts.inviteCode) && opts.inviteCode === event.inviteCode,
+    viaInvite: inviteCodeMatches(opts.inviteCode, event.inviteCode),
     blocked: Boolean(block),
+    hidden: event.hiddenAt !== null,
   };
   const canView = canViewEvent(ctx);
   if (!canView) return null;
@@ -86,24 +88,6 @@ export async function getEventAccess(
 
 /** Loads organiser + attendees and serialises through toPublicEvent(). */
 export async function serializeEvent(event: EventRow, viewerId: string): Promise<PublicEvent> {
-  const [organizer] = await db.select(userSummaryColumns).from(users).where(eq(users.id, event.organizerId)).limit(1);
-  const attendees: AttendeeRowLike[] = await db
-    .select({
-      ...userSummaryColumns,
-      status: eventAttendees.status,
-      isOrganizer: eventAttendees.isOrganizer,
-      nonAlcoholic: eventAttendees.nonAlcoholic,
-      lateMinutes: eventAttendees.lateMinutes,
-      excuse: eventAttendees.excuse,
-      joinedAt: eventAttendees.joinedAt,
-    })
-    .from(eventAttendees)
-    .innerJoin(users, eq(users.id, eventAttendees.userId))
-    .where(eq(eventAttendees.eventId, event.id));
-  return toPublicEvent(
-    event,
-    organizer ?? { id: event.organizerId, nickname: "изтрит участник", avatarInitials: "", avatarColor: "#5D5348", avatarUrl: null, roleId: null },
-    attendees,
-    viewerId,
-  );
+  const [out] = await serializeEvents([event], viewerId);
+  return out;
 }

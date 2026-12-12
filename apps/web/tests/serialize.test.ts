@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { canViewEvent, type ViewerContext } from "../lib/events/access.ts";
+import { canViewEvent, inviteDecidesAccess, type ViewerContext } from "../lib/events/access.ts";
 import { toPublicEvent, type AttendeeRowLike, type EventRowLike } from "../lib/events/serialize.ts";
 
 const ORG = "00000000-0000-0000-0000-00000000000a";
@@ -13,7 +13,7 @@ const event: EventRowLike = {
 };
 const user = (id: string) => ({ id, nickname: id, avatarInitials: "", avatarColor: "", avatarUrl: null, roleId: null });
 const att = (id: string, status: AttendeeRowLike["status"], isOrganizer = false): AttendeeRowLike => ({
-  ...user(id), status, isOrganizer, nonAlcoholic: false, lateMinutes: null, excuse: null, joinedAt: new Date(),
+  ...user(id), status, isOrganizer, nonAlcoholic: false, lateMinutes: null, excuse: null, joinedAt: new Date(), blockedWithViewer: false,
 });
 const attendees = [att(ORG, "confirmed", true), att("ok", "confirmed"), att("wait", "pending_approval"), att("may", "maybe")];
 
@@ -49,7 +49,7 @@ test("counts and myStatus", () => {
 });
 
 const ctx = (o: Partial<ViewerContext>): ViewerContext => ({
-  viewerId: "v", organizerId: ORG, isPrivate: false, friendsOnly: false, myStatus: null, isGroupMember: false, viaInvite: false, blocked: false, ...o,
+  viewerId: "v", organizerId: ORG, isPrivate: false, friendsOnly: false, myStatus: null, rejected: false, isGroupMember: false, viaInvite: false, blocked: false, hidden: false, ...o,
 });
 
 test("canViewEvent: privacy and blocks", () => {
@@ -61,4 +61,17 @@ test("canViewEvent: privacy and blocks", () => {
   assert.equal(canViewEvent(ctx({ blocked: true })), false);
   assert.equal(canViewEvent(ctx({ blocked: true, viaInvite: true })), false);
   assert.equal(canViewEvent(ctx({ viewerId: ORG, blocked: true, isPrivate: true })), true);
+});
+
+test("inviteDecidesAccess: only lookups the code decides count against the limit", () => {
+  // Failed lookup (wrong code, unknown or hidden event): counts.
+  assert.equal(inviteDecidesAccess(null), true);
+  // A private event the code opens for a stranger: counts.
+  assert.equal(inviteDecidesAccess(ctx({ isPrivate: true, viaInvite: true })), true);
+  assert.equal(inviteDecidesAccess(ctx({ friendsOnly: true, viaInvite: true })), true);
+  // Refetch after the viewer RSVP'd, by the organiser, a member, or on a public event: free.
+  assert.equal(inviteDecidesAccess(ctx({ isPrivate: true, viaInvite: true, myStatus: "pending_approval" })), false);
+  assert.equal(inviteDecidesAccess(ctx({ viewerId: ORG, isPrivate: true, viaInvite: true })), false);
+  assert.equal(inviteDecidesAccess(ctx({ friendsOnly: true, isGroupMember: true, viaInvite: true })), false);
+  assert.equal(inviteDecidesAccess(ctx({ viaInvite: true })), false);
 });

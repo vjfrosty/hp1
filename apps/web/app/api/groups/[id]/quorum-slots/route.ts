@@ -23,8 +23,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!body.ok) return body.response;
   const startsAt = new Date(body.data.startsAt);
   const now = Date.now();
-  if (startsAt.getTime() <= now) return badRequest("startsAt: must be in the future");
-  if (startsAt.getTime() > now + MAX_AHEAD_MS) return badRequest("startsAt: at most 180 days ahead");
+  if (startsAt.getTime() <= now) return badRequest("Часът трябва да е в бъдещето.");
+  if (startsAt.getTime() > now + MAX_AHEAD_MS) return badRequest("Най-много 180 дни напред.");
 
   await db.insert(quorumSlots).values({ groupId: id, label: body.data.label, startsAt });
   return privateJson(await loadGroup(auth.user.id, id), { status: 201 });

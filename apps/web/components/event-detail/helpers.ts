@@ -58,10 +58,15 @@ export function stickerText(id: string | null | undefined): string | null {
   return s ? `${s.symbol} ${s.label}` : null;
 }
 
-/** Invite link for a private event. Only the organiser receives `inviteCode`. */
+/**
+ * With a code: the public invite landing (`/i/[code]`), which opens for
+ * signed-out friends too. Without: the plain event page. Only the organiser
+ * receives `inviteCode`.
+ */
 export function inviteUrl(origin: string, eventId: string, inviteCode?: string): string {
-  const path = `${origin}/events/${encodeURIComponent(eventId)}`;
-  return inviteCode ? `${path}?invite=${encodeURIComponent(inviteCode)}` : path;
+  return inviteCode
+    ? `${origin}/i/${encodeURIComponent(inviteCode)}`
+    : `${origin}/events/${encodeURIComponent(eventId)}`;
 }
 
 /**
@@ -136,11 +141,4 @@ export function viewerSummary(
 /** True for an HTTP 404 from lib/api/client (ApiError), checked by shape. */
 export function isNotFoundError(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { status?: unknown }).status === 404;
-}
-
-/** "YYYY-MM-DDTHH:mm" in local time, for <input type="datetime-local">. */
-export function toLocalInputValue(iso: string): string {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

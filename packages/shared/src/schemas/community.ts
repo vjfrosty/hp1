@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import type { UserSummary } from '../api/events';
 import { BULGARIAN_CITIES, HUMOROUS_ROLES, INTEREST_OPTIONS, MEZE_PREFERENCES, VENUE_TYPES } from '../bulgaria';
+import { IMAGE_URL_ERROR, isAllowedImageUrl } from '../images';
 import type { CompanySizePref, HumorousRoleId, VenueType } from '../types';
 
 // ─── shared pieces ───────────────────────────────────────────────────────────
@@ -87,6 +88,13 @@ export const createGroupSchema = z.object({
 });
 export type CreateGroupInput = z.input<typeof createGroupSchema>;
 
+/**
+ * POST /api/groups/[id]/membership and POST /api/groups/join. Joining needs
+ * the group's invite code; a missing code parses as '' and the server answers 403.
+ */
+export const joinGroupSchema = z.object({ code: z.string().trim().max(64).default('') }).default({ code: '' });
+export type JoinGroupInput = z.input<typeof joinGroupSchema>;
+
 /** POST /api/groups/[id]/quorum-slots */
 export const createQuorumSlotSchema = z.object({
   label: z.string().trim().min(2).max(60),
@@ -120,6 +128,8 @@ export interface GroupDTO {
   /** First 12 members by join date, minus anyone who blocks / is blocked by the viewer. */
   members: UserSummary[];
   isMember: boolean;
+  /** Present only when the viewer is a member. Joining needs it. */
+  inviteCode?: string;
   /** Upcoming slots (starts_at within the last 12 h or later), soonest first. */
   quorumSlots: QuorumSlotDTO[];
 }
@@ -135,7 +145,7 @@ export const createChronicleSchema = z
     city: cityName,
     officialDecision: z.string().trim().max(280).default(''),
     story: z.string().trim().max(4000).default(''),
-    photoUrl: z.url({ protocol: /^https$/ }).max(2048).nullish(),
+    photoUrl: z.string().trim().max(2048).refine(isAllowedImageUrl, { message: IMAGE_URL_ERROR }).nullish(),
     visibility: z.enum(CHRONICLE_VISIBILITIES),
     consentConfirmed: z.boolean().default(false),
     taggedUserIds: z
@@ -149,7 +159,7 @@ export const createChronicleSchema = z
     path: ['consentConfirmed'],
   })
   .refine((c) => c.visibility !== 'group' || Boolean(c.groupId), {
-    message: 'groupId is required for group visibility',
+    message: 'Избери дружина за видимост „Само дружината“.',
     path: ['groupId'],
   });
 export type CreateChronicleInput = z.input<typeof createChronicleSchema>;
@@ -213,7 +223,7 @@ export const createWisdomSchema = z
     groupId: uuid.nullish(),
   })
   .refine((w) => !w.sharedToGroup || Boolean(w.groupId), {
-    message: 'groupId is required when sharedToGroup is true',
+    message: 'Избери дружина, за да споделиш в нея.',
     path: ['groupId'],
   });
 export type CreateWisdomInput = z.input<typeof createWisdomSchema>;

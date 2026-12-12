@@ -34,5 +34,7 @@ Rules for AI agents and humans working in this repo. Background and reasoning: `
 
 ## Commands
 
-- `npm run lint` — type check (today: `tsc --noEmit`).
+- `npm run lint` — ESLint (web) and `tsc --noEmit` (shared).
+- `npm run typecheck` — type check.
+- `npm test` — unit tests (`tsx --test`).
 - `npm run build` — production build.

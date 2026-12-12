@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { errorJson } from "@/lib/api/route";
 import { db } from "@/lib/db";
 
 export interface RateLimitResult {
@@ -15,6 +16,10 @@ export const LIMITS = {
   createEvent: [10, 86400],
   /** Reports filed per user. */
   report: [20, 86400],
+  /** Block and unblock per user. */
+  block: [60, 3600],
+  /** Admin moderation decisions per admin. */
+  moderation: [300, 3600],
   /** Invite-code lookups per IP. */
   inviteLookup: [60, 3600],
   /** Single-shot AI endpoints per user. */
@@ -55,14 +60,11 @@ export async function rateLimit(
 }
 
 export function tooManyRequests(retryAfter: number): Response {
-  return Response.json(
-    { error: "Too many requests — please try again later." },
-    { status: 429, headers: { "Retry-After": String(Math.max(1, retryAfter)) } },
-  );
+  return errorJson(429, "rate_limited", undefined, { headers: { "Retry-After": String(Math.max(1, retryAfter)) } });
 }
 
 /** Best-effort client IP from proxy headers (Vercel sets x-forwarded-for). */
-export function clientIp(req: Request): string {
+export function clientIp(req: { headers: Pick<Headers, "get"> }): string {
   const fwd = req.headers.get("x-forwarded-for");
   return fwd?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
 }

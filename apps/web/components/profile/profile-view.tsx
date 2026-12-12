@@ -10,7 +10,7 @@ import {
   VENUE_TYPES,
   type ProfileDTO,
 } from "@hp1/shared";
-import { Award, Car, Download, Radar, Shield, Trash2, UserCheck } from "lucide-react";
+import { Award, Car, Radar, Shield, UserCheck } from "lucide-react";
 import { useState } from "react";
 
 import { Avatar, ErrorState, Skeleton, inputClass, labelClass, primaryButton } from "@/components/groups/ui";
@@ -18,7 +18,9 @@ import { PWAInstallButton } from "@/components/pwa/PWAInstallButton";
 import { useToast } from "@/components/ui/toast";
 import { useProfile, useUpdateProfile } from "@/hooks/api/community";
 
+import { GdprActions } from "./gdpr-actions";
 import { formFromProfile, neighborhoodsFor, profileFormError, profilePatch, toggleIn, type ProfileForm } from "./profile-form";
+import { AdminQueueLink, BlockedList, MyReportsCard } from "./safety-cards";
 
 /** „Ракиен паспорт“ (legacy ProfileView). */
 export function ProfileView() {
@@ -65,6 +67,8 @@ export function ProfileView() {
         <div className="space-y-6 lg:col-span-5">
           <BadgesCard earned={p.earnedBadges} />
           <PrivacyCard />
+          <MyReportsCard />
+          <AdminQueueLink />
         </div>
       </div>
     </div>
@@ -355,10 +359,8 @@ function BadgesCard({ earned }: { earned: string[] }) {
   );
 }
 
-/** Blocked users and GDPR export/delete ship in phase 3; buttons only announce that. */
+/** Safety notes, the blocked list, and the GDPR export/delete actions. */
 function PrivacyCard() {
-  const { show } = useToast();
-  const soon = () => show("Скоро");
 
   return (
     <section className="space-y-4 rounded-2xl border border-line bg-surface p-6">
@@ -372,34 +374,9 @@ function PrivacyCard() {
         <li>• Напомняне: Ако шофираш, избери безалкохолно.</li>
       </ul>
 
-      <div className="space-y-2 border-t border-line pt-3">
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold text-ink">Блокирани профили</p>
-          <button type="button" onClick={soon} className="text-xs font-semibold text-tavern hover:underline">
-            Управлявай
-          </button>
-        </div>
-        <p className="text-xs text-ink-muted">Списъкът с блокирани профили идва скоро.</p>
-      </div>
+      <BlockedList />
 
-      <div className="space-y-2.5 border-t border-line pt-4">
-        <button
-          type="button"
-          onClick={soon}
-          className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-line bg-canvas px-4 py-2.5 text-xs font-semibold text-ink hover:bg-surface-muted"
-        >
-          <Download className="h-4 w-4" />
-          Изтегли моите данни (GDPR JSON)
-        </button>
-        <button
-          type="button"
-          onClick={soon}
-          className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-burgundy/40 px-4 py-2.5 text-xs font-semibold text-burgundy hover:bg-burgundy/10"
-        >
-          <Trash2 className="h-4 w-4" />
-          Изтрий профила и личните данни
-        </button>
-      </div>
+      <GdprActions />
     </section>
   );
 }

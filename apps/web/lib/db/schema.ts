@@ -1,3 +1,4 @@
+import { REPORT_STATUSES, REPORT_TARGET_TYPES } from "@hp1/shared";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -95,7 +96,7 @@ export const aiTelemetry = pgTable(
 );
 
 // ═══ Phase 2: social domain ══════════════════════════════════════════════════
-// Derived from apps/legacy-vite/src/types/app.ts. Arrays that were embedded in
+// Derived from the legacy Vite app's src/types/app.ts (deleted; see git history). Arrays that were embedded in
 // one object (attendees, messages, polls, votes, reactions) are tables, because
 // several users write them at once.
 
@@ -117,6 +118,8 @@ export const groups = pgTable("groups", {
   quorumRequired: integer("quorum_required").notNull().default(3),
   meetingsHeld: integer("meetings_held").notNull().default(0),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  /** Random, URL-safe, >= 10 chars. Joining needs it; only members see it. */
+  inviteCode: text("invite_code").notNull().unique(),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
@@ -181,6 +184,7 @@ export const events = pgTable(
     /** Random, URL-safe, >= 10 chars (AGENTS.md rule 6). */
     inviteCode: text("invite_code").notNull().unique(),
     cancelledAt: ts("cancelled_at"),
+    hiddenAt: ts("hidden_at"),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
@@ -201,6 +205,8 @@ export const eventAttendees = pgTable(
     nonAlcoholic: boolean("non_alcoholic").notNull().default(false),
     lateMinutes: integer("late_minutes"),
     excuse: text("excuse"),
+    /** Set when the organiser rejects the request. Final: no re-request. */
+    rejectedAt: ts("rejected_at"),
     joinedAt: ts("joined_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.eventId, t.userId] }), index("event_attendees_user_idx").on(t.userId)],
@@ -331,7 +337,9 @@ export const wisdom = pgTable(
     id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
     authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
     quote: text("quote").notNull(),
-    quotedUserId: uuid("quoted_user_id").references(() => users.id, { onDelete: "set null" }),
+    // Cascade: a quote must not outlive the quoted person's account and slip
+    // past the consent gate as an anonymous row.
+    quotedUserId: uuid("quoted_user_id").references(() => users.id, { onDelete: "cascade" }),
     context: text("context").notNull().default(""),
     consentGiven: boolean("consent_given").notNull().default(false),
     sharedToGroup: boolean("shared_to_group").notNull().default(false),
@@ -369,4 +377,44 @@ export const blocks = pgTable(
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] }), index("blocks_blocked_idx").on(t.blockedId)],
+);
+
+// ─── reports ─────────────────────────────────────────────────────────────────
+// target_id points at events, users, event_messages or chronicles, so it has
+// no foreign key. A human handles every report (AGENTS.md rule 10).
+
+export const reportTargetType = pgEnum("report_target_type", REPORT_TARGET_TYPES);
+export const reportStatus = pgEnum("report_status", REPORT_STATUSES);
+
+export const reports = pgTable(
+  "reports",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    /** NULL after the reporter deletes their account; the report stays. */
+    reporterId: uuid("reporter_id").references(() => users.id, { onDelete: "set null" }),
+    targetType: reportTargetType("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+    reason: text("reason").notNull(),
+    status: reportStatus("status").notNull().default("open"),
+    handledBy: uuid("handled_by").references(() => users.id, { onDelete: "set null" }),
+    handledAt: ts("handled_at"),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("reports_status_created_idx").on(t.status, t.createdAt), index("reports_reporter_idx").on(t.reporterId)],
+);
+
+// ─── push_subscriptions ──────────────────────────────────────────────────────
+// Web Push (VAPID) endpoints, one row per browser.
+
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("push_subscriptions_user_idx").on(t.userId)],
 );

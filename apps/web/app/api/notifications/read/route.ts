@@ -1,7 +1,7 @@
 import { markNotificationsReadSchema } from "@hp1/shared";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
-import { privateJson } from "@/lib/api/route";
+import { badRequest, privateJson } from "@/lib/api/route";
 import { requireUser } from "@/lib/auth/current-user";
 import { limitWrite } from "@/lib/community/limits";
 import { db } from "@/lib/db";
@@ -22,11 +22,11 @@ export async function POST(req: Request) {
     try {
       raw = JSON.parse(text);
     } catch {
-      return privateJson({ error: "Invalid body" }, { status: 400 });
+      return badRequest();
     }
   }
   const parsed = markNotificationsReadSchema.safeParse(raw ?? {});
-  if (!parsed.success) return privateJson({ error: "Invalid body" }, { status: 400 });
+  if (!parsed.success) return badRequest();
   const ids = parsed.data.ids;
 
   const mine = and(eq(notifications.userId, userId), isNull(notifications.readAt));

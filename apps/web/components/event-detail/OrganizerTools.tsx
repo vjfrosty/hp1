@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import type { AttendeeDTO, PublicEvent, UpdateEventInput } from "@hp1/shared";
+import { sofiaDateTimeInput, sofiaDateTimeInputToIso } from "@hp1/shared";
 
 import { useToast } from "@/components/ui/toast";
 import { useCancelEvent, useDecideAttendee, useUpdateEvent } from "@/hooks/api/events";
 
 import { Avatar } from "./Avatar";
-import { roleTitle, toLocalInputValue } from "./helpers";
+import { roleTitle } from "./helpers";
 
 /** Organiser only: pending requests, venue/time change, cancel. Hidden for cancelled events. */
 export function OrganizerTools({ event, pending }: { event: PublicEvent; pending: AttendeeDTO[] }) {
@@ -93,7 +94,7 @@ function EditForm({ event, onDone }: { event: PublicEvent; onDone: () => void })
   const update = useUpdateEvent(event.id);
   const [venueName, setVenueName] = useState(event.venueName);
   const [address, setAddress] = useState(event.exactAddress ?? "");
-  const [startsAt, setStartsAt] = useState(toLocalInputValue(event.startsAt));
+  const [startsAt, setStartsAt] = useState(sofiaDateTimeInput(event.startsAt));
   const [description, setDescription] = useState(event.description);
 
   const submit = (e: React.FormEvent) => {
@@ -101,7 +102,11 @@ function EditForm({ event, onDone }: { event: PublicEvent; onDone: () => void })
     const patch: UpdateEventInput = {};
     if (venueName.trim() !== event.venueName) patch.venueName = venueName.trim();
     if (address.trim() !== (event.exactAddress ?? "")) patch.exactAddress = address.trim();
-    if (startsAt && startsAt !== toLocalInputValue(event.startsAt)) patch.startsAt = new Date(startsAt).toISOString();
+    if (startsAt && startsAt !== sofiaDateTimeInput(event.startsAt)) {
+      const iso = sofiaDateTimeInputToIso(startsAt);
+      if (!iso) return show("Невалидна дата и час.", "error");
+      patch.startsAt = iso;
+    }
     if (description.trim() !== event.description) patch.description = description.trim();
     if (Object.keys(patch).length === 0) return onDone();
     update.mutate(patch, {

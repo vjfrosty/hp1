@@ -4,14 +4,13 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarPlus, Lock, Sparkles, Users } from "lucide-react";
 import type { CreateEventInput, ProfileDTO, SeasonalThemeId, VenueType } from "@hp1/shared";
-import { BULGARIAN_CITIES, SAMPLE_EVENT_TITLES, SEASONAL_THEMES, VENUE_TYPES, createEventSchema, sofiaDate } from "@hp1/shared";
+import { BULGARIAN_CITIES, SAMPLE_EVENT_TITLES, SEASONAL_THEMES, VENUE_TYPES, createEventSchema, sofiaDate, sofiaLocalToIso } from "@hp1/shared";
 
 import { useCreateEvent } from "@/hooks/api/events";
 import { useGroups, useProfile } from "@/hooks/api/community";
 import { useToast } from "@/components/ui/toast";
 import { VENUE_COVERS } from "@/components/events/formatEvent";
 import { useErrorToast } from "@/components/events/useErrorToast";
-import { sofiaLocalToIso } from "./sofiaLocalToIso";
 
 const MIN_SEATS = 2;
 const MAX_SEATS = 24;

@@ -74,9 +74,10 @@ test("roleTitle / displayName / stickerText", () => {
 });
 
 test("inviteUrl / shareableUrl", () => {
-  assert.equal(inviteUrl("https://x.bg", "e1", "AbC_12-xyz"), "https://x.bg/events/e1?invite=AbC_12-xyz");
+  assert.equal(inviteUrl("https://x.bg", "e1", "AbC_12-xyz"), "https://x.bg/i/AbC_12-xyz");
+  assert.equal(inviteUrl("https://x.bg", "e1"), "https://x.bg/events/e1");
   const base = { id: "e1", isPrivate: false, friendsOnly: false };
-  assert.equal(shareableUrl("https://x.bg", { ...base, inviteCode: "CODE123456" }), "https://x.bg/events/e1?invite=CODE123456");
+  assert.equal(shareableUrl("https://x.bg", { ...base, inviteCode: "CODE123456" }), "https://x.bg/i/CODE123456");
   assert.equal(shareableUrl("https://x.bg", base), "https://x.bg/events/e1");
   assert.equal(shareableUrl("https://x.bg", { ...base, isPrivate: true }), null);
   assert.equal(shareableUrl("https://x.bg", { ...base, friendsOnly: true }), null);

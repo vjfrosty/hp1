@@ -23,6 +23,7 @@ import type {
   CreateQuorumSlotInput,
   CreateWisdomInput,
   GroupDTO,
+  JoinGroupInput,
   NotificationsResponse,
   ProfileDTO,
   ProfilePatchInput,
@@ -109,18 +110,32 @@ export function useCreateGroup() {
   });
 }
 
-/** Optimistic join/leave toggle. `mutate()` takes no arguments. */
-export function useToggleMembership(id: string) {
+/**
+ * Joins with the group's invite code. `mutate(code)`. With `id` it joins that
+ * group (POST /api/groups/[id]/membership); without, the code alone picks the
+ * group (POST /api/groups/join). Not optimistic: a wrong code answers 403.
+ */
+export function useJoinGroup(id?: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => sendJson<GroupDTO>(`/api/groups/${id}/membership`, "POST"),
+    mutationFn: (code: string) =>
+      sendJson<GroupDTO>(id ? `/api/groups/${id}/membership` : "/api/groups/join", "POST", { code } satisfies JoinGroupInput),
+    onSuccess: (group) => {
+      qc.setQueryData(communityKeys.group(group.id), group);
+      patchGroup(qc, group.id, () => group);
+      void qc.invalidateQueries({ queryKey: communityKeys.groups });
+    },
+  });
+}
+
+/** Optimistic leave. `mutate()` takes no arguments. Rejoining needs the code again. */
+export function useLeaveGroup(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => sendJson<GroupDTO>(`/api/groups/${id}/membership`, "DELETE"),
     onMutate: async () => {
       const snapshot = await snapshotGroups(qc);
-      patchGroup(qc, id, (g) => ({
-        ...g,
-        isMember: !g.isMember,
-        memberCount: Math.max(0, g.memberCount + (g.isMember ? -1 : 1)),
-      }));
+      patchGroup(qc, id, (g) => ({ ...g, isMember: false, inviteCode: undefined, memberCount: Math.max(0, g.memberCount - 1) }));
       return { snapshot };
     },
     onError: (_e, _v, ctx) => restore(qc, ctx?.snapshot),

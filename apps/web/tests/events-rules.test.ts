@@ -83,8 +83,13 @@ test("createEventSchema: validation", () => {
   assert.equal(createEventSchema.safeParse({ ...validCreate, startsAt: "2020-01-01T10:00:00Z" }).success, false);
   assert.equal(createEventSchema.safeParse({ ...validCreate, friendsOnly: true }).success, false);
   assert.equal(createEventSchema.safeParse({ ...validCreate, coverImageUrl: "/images/a.jpg" }).success, true);
-  assert.equal(createEventSchema.safeParse({ ...validCreate, coverImageUrl: "https://x.bg/a.jpg" }).success, true);
-  assert.equal(createEventSchema.safeParse({ ...validCreate, coverImageUrl: "http://x.bg/a.jpg" }).success, false);
+  assert.equal(createEventSchema.safeParse({ ...validCreate, coverImageUrl: "https://images.unsplash.com/photo-1.jpg?w=800" }).success, true);
+  // Any other host would act as a tracking pixel for every viewer.
+  assert.equal(createEventSchema.safeParse({ ...validCreate, coverImageUrl: "https://x.bg/a.jpg" }).success, false);
+  assert.equal(createEventSchema.safeParse({ ...validCreate, coverImageUrl: "https://images.unsplash.com.evil.bg/a.jpg" }).success, false);
+  assert.equal(createEventSchema.safeParse({ ...validCreate, coverImageUrl: "https://user@images.unsplash.com/a.jpg" }).success, false);
+  assert.equal(createEventSchema.safeParse({ ...validCreate, coverImageUrl: "http://images.unsplash.com/a.jpg" }).success, false);
+  assert.equal(createEventSchema.safeParse({ ...validCreate, coverImageUrl: "//images.unsplash.com/a.jpg" }).success, false);
   assert.equal(createEventSchema.safeParse({ ...validCreate, coverImageUrl: "javascript:alert(1)" }).success, false);
   assert.equal(createEventSchema.safeParse({ ...validCreate, coverImageUrl: "/images/../secret" }).success, false);
 });

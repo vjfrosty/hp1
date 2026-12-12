@@ -2,6 +2,7 @@
 import { z } from 'zod';
 
 import { SEASONAL_THEMES, VENUE_TYPES } from '../bulgaria';
+import { IMAGE_URL_ERROR, isAllowedImageUrl } from '../images';
 import type { SeasonalThemeId, VenueType } from '../types';
 
 const venueTypes = VENUE_TYPES as [VenueType, ...VenueType[]];
@@ -14,14 +15,8 @@ const futureDateTime = isoDateTime.refine((v) => new Date(v).getTime() > Date.no
   message: 'Сбирката трябва да е в бъдещето',
 });
 
-/** Relative public asset (`/images/...`) or an https URL. */
-const coverImageUrl = z
-  .string()
-  .trim()
-  .max(500)
-  .refine((v) => (/^\/images\/[\w./-]+$/.test(v) && !v.includes('..')) || /^https:\/\/\S+$/.test(v), {
-    message: 'Невалиден адрес на снимка',
-  });
+/** Relative public asset (`/images/...`) or https on an allowed host (see images.ts). */
+const coverImageUrl = z.string().trim().max(500).refine(isAllowedImageUrl, { message: IMAGE_URL_ERROR });
 
 const uuid = z.uuid();
 
@@ -66,6 +61,9 @@ export const updateEventSchema = z
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Няма промени' });
 export type UpdateEventInput = z.input<typeof updateEventSchema>;
+
+/** An event invite code as `newInviteCode()` makes it: URL-safe letters and digits (AGENTS.md rule 6). */
+export const inviteCodeSchema = z.string().regex(/^[A-Za-z0-9]{10,32}$/);
 
 /** POST /api/events/[id]/rsvp. `pending_approval` is decided by the server. */
 export const rsvpSchema = z.object({

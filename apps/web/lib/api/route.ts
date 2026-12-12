@@ -1,5 +1,6 @@
 import "server-only";
 
+import { validate, type ApiErrorBody, type ApiErrorCode } from "@hp1/shared";
 import type { z } from "zod";
 
 /** JSON response that no cache (browser, CDN, service worker) may store. */
@@ -9,27 +10,30 @@ export function privateJson(data: unknown, init: ResponseInit = {}): Response {
   return Response.json(data, { ...init, headers });
 }
 
-export function errorJson(status: number, error: string): Response {
-  return privateJson({ error }, { status });
+/**
+ * Error body `{ error: code, message? }`. The client maps the code to Bulgarian
+ * text; `message`, when given, must already be Bulgarian and is shown instead.
+ */
+export function errorJson(status: number, code: ApiErrorCode, message?: string, init: ResponseInit = {}): Response {
+  const body: ApiErrorBody = message ? { error: code, message } : { error: code };
+  return privateJson(body, { ...init, status });
 }
 
-export const badRequest = (msg = "Invalid body") => errorJson(400, msg);
-export const forbidden = (msg = "Forbidden") => errorJson(403, msg);
-export const notFound = (msg = "Not found") => errorJson(404, msg);
-export const conflict = (msg = "Conflict") => errorJson(409, msg);
+export const badRequest = (message?: string) => errorJson(400, "invalid", message);
+export const unauthorized = () => errorJson(401, "unauthorized");
+export const forbidden = (message?: string) => errorJson(403, "forbidden", message);
+export const ageRequired = () => errorJson(403, "age_required");
+export const notFound = (message?: string) => errorJson(404, "not_found", message);
+export const conflict = (message?: string) => errorJson(409, "conflict", message);
+export const authNotConfigured = () => errorJson(503, "auth_not_configured");
 
 /** Parses and validates a JSON body. Returns the data or a 400 response. */
 export async function parseBody<S extends z.ZodType>(
   req: Request,
   schema: S,
 ): Promise<{ ok: true; data: z.infer<S> } | { ok: false; response: Response }> {
-  const raw = await req.json().catch(() => undefined);
-  const parsed = schema.safeParse(raw);
-  if (!parsed.success) {
-    const first = parsed.error.issues[0];
-    return { ok: false, response: badRequest(first ? `${first.path.join(".")}: ${first.message}` : "Invalid body") };
-  }
-  return { ok: true, data: parsed.data };
+  const result = validate(schema, await req.json().catch(() => undefined));
+  return result.ok ? result : { ok: false, response: badRequest(result.message) };
 }
 
 /** Validates a uuid route param; null when malformed (answer 404). */

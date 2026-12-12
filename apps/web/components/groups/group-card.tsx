@@ -1,36 +1,40 @@
 "use client";
 
 import type { GroupDTO } from "@hp1/shared";
-import { sofiaTime } from "@hp1/shared";
+import { sofiaLocalToIso, sofiaTime } from "@hp1/shared";
 import { CalendarCheck, Check, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { useToast } from "@/components/ui/toast";
-import { useCreateQuorumSlot, useToggleMembership, useVoteQuorum } from "@/hooks/api/community";
+import { useCreateQuorumSlot, useLeaveGroup, useVoteQuorum } from "@/hooks/api/community";
 
+import { InviteBox, JoinCodeForm } from "./invite";
 import {
   QUORUM_MAX_AHEAD_DAYS,
   quorumSlotTimeError,
   slotDayLabel,
   sofiaDatePlusDays,
-  sofiaLocalToIso,
   sofiaToday,
 } from "./quorum-time";
 import { Avatar, inputClass, labelClass, primaryButton, secondaryButton } from "./ui";
 
-/** One "Кръчмарски съвет": membership toggle, members and the quorum vote. */
+/** One "Кръчмарски съвет": join by invite code or leave, members and the quorum vote. */
 export function GroupCard({ group, detailed = false }: { group: GroupDTO; detailed?: boolean }) {
   const { show, showError } = useToast();
-  const membership = useToggleMembership(group.id);
+  const leave = useLeaveGroup(group.id);
   const vote = useVoteQuorum(group.id);
   const [proposing, setProposing] = useState(false);
+  const [joining, setJoining] = useState(false);
 
-  const toggleMembership = () =>
-    membership.mutate(undefined, {
-      onSuccess: (g) => show(g.isMember ? `Добре дошъл в „${g.name}“!` : `Напусна „${g.name}“.`, "success"),
+  const toggleMembership = () => {
+    if (!group.isMember) return setJoining((j) => !j);
+    if (!window.confirm(`Да напуснеш „${group.name}“? За да се върнеш, ще ти трябва код за покана.`)) return;
+    leave.mutate(undefined, {
+      onSuccess: (g) => show(`Напусна „${g.name}“.`, "success"),
       onError: showError,
     });
+  };
 
   const castVote = (slotId: string) =>
     vote.mutate(slotId, {
@@ -66,7 +70,7 @@ export function GroupCard({ group, detailed = false }: { group: GroupDTO; detail
           <button
             type="button"
             onClick={toggleMembership}
-            disabled={membership.isPending}
+            disabled={leave.isPending}
             className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-60 ${
               group.isMember
                 ? "border border-line bg-canvas text-ink-muted hover:text-burgundy"
@@ -76,6 +80,21 @@ export function GroupCard({ group, detailed = false }: { group: GroupDTO; detail
             {group.isMember ? "Член си ✓" : "Присъедини се"}
           </button>
         </div>
+
+        {!group.isMember && joining ? (
+          <div className="mt-3">
+            <JoinCodeForm
+              groupId={group.id}
+              onJoined={() => setJoining(false)}
+              onCancel={() => setJoining(false)}
+            />
+          </div>
+        ) : null}
+        {group.inviteCode ? (
+          <div className="mt-3">
+            <InviteBox code={group.inviteCode} />
+          </div>
+        ) : null}
 
         {group.motto ? <p className="mt-2 text-sm italic text-ink-muted">„{group.motto}“</p> : null}
         <p className="mt-2 text-xs text-ink-muted">
@@ -154,7 +173,7 @@ export function GroupCard({ group, detailed = false }: { group: GroupDTO; detail
             </button>
           )
         ) : (
-          <p className="text-xs text-ink-muted">Присъедини се, за да гласуваш и предлагаш часове.</p>
+          <p className="text-xs text-ink-muted">Влез с код за покана от член, за да гласуваш и предлагаш часове.</p>
         )}
       </div>
     </article>

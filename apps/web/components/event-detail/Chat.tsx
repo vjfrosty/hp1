@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { MapPin, Pin, Send } from "lucide-react";
 import { CHAT_REACTIONS, CHAT_STICKERS, MESSAGE_MAX_LENGTH, sofiaTime, type ChatMessageDTO, type UserSummary } from "@hp1/shared";
 
+import { BlockButton } from "@/components/safety/BlockButton";
+import { ReportButton } from "@/components/safety/ReportDialog";
 import { useToast } from "@/components/ui/toast";
 import { useChat, useSendMessage, useTogglePin, useToggleReaction } from "@/hooks/api/social";
 
@@ -46,8 +48,18 @@ export function Chat({
     e.preventDefault();
     const value = text.trim();
     if (!value || readOnly) return;
-    send.mutate({ text: value }, { onError });
+    // Clear now (the message shows optimistically); on failure put the draft
+    // back unless the user has already started typing a new one.
     setText("");
+    send.mutate(
+      { text: value },
+      {
+        onError: (err) => {
+          setText((current) => current || value);
+          showError(err);
+        },
+      },
+    );
   };
 
   return (
@@ -200,6 +212,12 @@ function Message({
           </button>
         ) : (
           msg.isPinned && <Pin aria-label="Закрепено" className="h-3 w-3 text-burgundy" />
+        )}
+        {!mine && !temp && msg.sender && (
+          <>
+            <ReportButton target={{ type: "message", id: msg.id, name: `${msg.sender.nickname}: ${msg.text || sticker || "съобщение"}` }} />
+            <BlockButton user={msg.sender} className="text-ink-muted hover:text-burgundy [&>svg]:h-3.5 [&>svg]:w-3.5" />
+          </>
         )}
       </div>
 

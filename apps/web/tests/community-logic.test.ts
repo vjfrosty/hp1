@@ -100,7 +100,7 @@ test("chronicle with a photo or tags needs consentConfirmed", () => {
   const tagged = { ...chronicle, taggedUserIds: ["00000000-0000-4000-8000-000000000001"] };
   assert.equal(createChronicleSchema.safeParse(tagged).success, false);
   assert.equal(createChronicleSchema.safeParse({ ...tagged, consentConfirmed: true }).success, true);
-  const photo = { ...chronicle, photoUrl: "https://example.com/a.jpg" };
+  const photo = { ...chronicle, photoUrl: "https://images.unsplash.com/a.jpg" };
   assert.equal(createChronicleSchema.safeParse(photo).success, false);
   assert.equal(createChronicleSchema.safeParse({ ...chronicle }).success, true);
 });

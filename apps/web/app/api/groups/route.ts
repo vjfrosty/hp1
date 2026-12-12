@@ -6,13 +6,14 @@ import { loadGroup, loadGroups } from "@/lib/community/groups";
 import { limitWrite } from "@/lib/community/limits";
 import { groupMembers, groups } from "@/lib/db/schema";
 import { withTransaction } from "@/lib/db/tx";
+import { newInviteCode } from "@/lib/events/invite";
 
 /** GET /api/groups?city=София — newest first, max 100, with isMember. */
 export async function GET(req: Request) {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
   const city = new URL(req.url).searchParams.get("city")?.trim() || undefined;
-  if (city && !BULGARIAN_CITIES.some((c) => c.name === city)) return badRequest("city: unknown city");
+  if (city && !BULGARIAN_CITIES.some((c) => c.name === city)) return badRequest("Непознат град");
   return privateJson(await loadGroups(auth.user.id, { city }));
 }
 
@@ -38,6 +39,7 @@ export async function POST(req: Request) {
         regularSchedule: g.regularSchedule || "Петък вечер",
         quorumRequired: g.quorumRequired,
         createdBy: auth.user.id,
+        inviteCode: newInviteCode(),
       })
       .returning({ id: groups.id });
     await tx.insert(groupMembers).values({ groupId: row.id, userId: auth.user.id });

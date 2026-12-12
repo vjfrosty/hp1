@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { groupMembers, groups, notifications, quorumSlots, quorumVotes, users } from "@/lib/db/schema";
 import { withTransaction } from "@/lib/db/tx";
 import { userSummaryColumns } from "@/lib/db/user-summary";
+import { isInviteCodeShape } from "@/lib/events/invite";
 import { notBlockedBy } from "@/lib/social/blocks";
 
 import { quorumNotification, quorumReachedNow } from "./quorum";
@@ -49,6 +50,7 @@ export async function loadGroups(viewerId: string, filter: { ids?: string[]; cit
       regularSchedule: groups.regularSchedule,
       quorumRequired: groups.quorumRequired,
       meetingsHeld: groups.meetingsHeld,
+      inviteCode: groups.inviteCode,
       memberCount: sql<number>`(select count(*)::int from ${groupMembers} where ${groupMembers.groupId} = ${groups.id})`,
       isMember: viewerIsMemberOf(viewerId, groups.id),
     })
@@ -125,6 +127,7 @@ export async function loadGroups(viewerId: string, filter: { ids?: string[]; cit
     memberCount: Number(r.memberCount),
     members: membersBy.get(r.id) ?? [],
     isMember: Boolean(r.isMember),
+    ...(r.isMember ? { inviteCode: r.inviteCode } : {}),
     quorumSlots: slotsBy.get(r.id) ?? [],
   }));
 }
@@ -137,6 +140,24 @@ export async function loadGroup(viewerId: string, id: string): Promise<GroupDTO 
 export async function groupExists(id: string): Promise<boolean> {
   const rows = await db.select({ id: groups.id }).from(groups).where(eq(groups.id, id)).limit(1);
   return rows.length > 0;
+}
+
+/** The group's invite code, or null when the group does not exist. Server-side only. */
+export async function groupInviteCode(id: string): Promise<string | null> {
+  const [row] = await db.select({ code: groups.inviteCode }).from(groups).where(eq(groups.id, id)).limit(1);
+  return row?.code ?? null;
+}
+
+/** The group a well-formed invite code belongs to, or null. */
+export async function groupIdByInviteCode(code: string): Promise<string | null> {
+  if (!isInviteCodeShape(code)) return null;
+  const [row] = await db.select({ id: groups.id }).from(groups).where(eq(groups.inviteCode, code)).limit(1);
+  return row?.id ?? null;
+}
+
+/** Idempotent join. Callers check the invite code and the 18+ confirmation first. */
+export async function addMember(groupId: string, userId: string): Promise<void> {
+  await db.insert(groupMembers).values({ groupId, userId }).onConflictDoNothing();
 }
 
 export async function memberIds(groupId: string): Promise<string[]> {
