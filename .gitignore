@@ -6,6 +6,7 @@ coverage/
 *.log
 .env*
 !.env.example
+!.env.e2e.example
 .next/
 .turbo/
 .vercel
@@ -13,3 +14,5 @@ next-env.d.ts
 *.tsbuildinfo
 .playwright-mcp/
 .claude/worktrees/
+test-results/
+playwright-report/

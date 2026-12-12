@@ -12,7 +12,11 @@
     "test": "tsx --test tests/*.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:migrate:deploy": "node scripts/migrate.mjs"
+    "db:migrate:deploy": "node scripts/migrate.mjs",
+    "e2e:db": "node e2e/db.mjs up",
+    "e2e:db:down": "node e2e/db.mjs down",
+    "e2e": "npm run e2e:db && playwright test",
+    "db:seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
     "@clerk/localizations": "^4.28.0",
@@ -32,6 +36,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@clerk/backend": "^3.39.0",
+    "@clerk/testing": "^2.3.19",
+    "@playwright/test": "^1.66.0",
     "@serwist/turbopack": "^9.6.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/leaflet": "^1.9.22",

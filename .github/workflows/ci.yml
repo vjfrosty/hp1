@@ -42,3 +42,61 @@ jobs:
         run: npx turbo build --filter=web
         env:
           NEXT_TELEMETRY_DISABLED: '1'
+
+  e2e:
+    # Playwright against a local Postgres and the Clerk DEVELOPMENT instance.
+    # Runs only when both secrets exist (never on forks); otherwise every step
+    # is skipped and the job passes. See apps/web/e2e/README.md.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLERK_E2E_SECRET_KEY: ${{ secrets.CLERK_E2E_SECRET_KEY }}
+      CLERK_E2E_PUBLISHABLE_KEY: ${{ secrets.CLERK_E2E_PUBLISHABLE_KEY }}
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Check for Clerk test keys
+        id: keys
+        run: |
+          if [ -n "$CLERK_E2E_SECRET_KEY" ] && [ -n "$CLERK_E2E_PUBLISHABLE_KEY" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::CLERK_E2E_SECRET_KEY / CLERK_E2E_PUBLISHABLE_KEY not set; e2e skipped"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.keys.outputs.present == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.keys.outputs.present == 'true'
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.keys.outputs.present == 'true'
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Chromium
+        if: steps.keys.outputs.present == 'true'
+        run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+
+      - name: e2e (local database + Playwright)
+        if: steps.keys.outputs.present == 'true'
+        run: npm run e2e
+        working-directory: apps/web
+
+      - name: Upload Playwright report
+        if: failure() && steps.keys.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 7
+
+      - name: Stop the local database
+        if: always() && steps.keys.outputs.present == 'true'
+        run: npm run e2e:db:down
+        working-directory: apps/web

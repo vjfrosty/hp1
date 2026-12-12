@@ -10,6 +10,8 @@ export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } =
   additionalPrecacheEntries: [{ url: "/offline", revision }],
   swSrc: "app/sw.ts",
   useNativeEsbuild: true,
-  // Only public, user-independent files go into the precache.
-  globPatterns: ["**/*.{js,css,woff2,png,svg,jpg,webmanifest}"],
+  // Only public, user-independent files go into the precache. Both roots are
+  // ones Serwist rewrites to served URLs; a bare `**/*` also picked up source
+  // files such as app/globals.css, whose 404 failed every install.
+  globPatterns: [".next/static/**/*.{js,css,woff2}", "public/**/*.{png,svg,jpg,webmanifest}"],
 });
