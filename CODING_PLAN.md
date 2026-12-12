@@ -14,7 +14,7 @@ Phase 3 is in production. Migration `0002` ran on the preview and production Neo
 
 | id | title | depends on | needs from operator | may touch |
 |---|---|---|---|---|
-| H | `chore(dev): seed script and e2e Neon branch` | trunk | OK to create a Neon branch `e2e` | `apps/web/scripts/seed.ts`, `package.json` scripts |
+| H | `chore(dev): seed script and local e2e database` | trunk | none | `apps/web/scripts/seed.ts`, `package.json` scripts |
 | I | `test(e2e): Playwright with Clerk test users` | H | OK to create 2 test users in the Clerk **dev** instance | `apps/web/e2e/**`, `playwright.config.ts`, `.github/workflows/ci.yml` |
 | J | `feat(safety): suspend users, scrub deleted names` | I | none | `schema.ts`, `drizzle/0003_*`, `lib/auth`, `lib/gdpr`, `app/api/admin/**`, admin page |
 | K | `feat(push): Web Push for invites, approvals, cancellations` | I | VAPID keys in Vercel env (I can generate them) | `app/sw.ts`, `app/api/push/**`, `lib/notifications/**`, profile toggle |
@@ -43,8 +43,9 @@ These cannot be settled by running anything. I will take the default in brackets
 
 ## H: seed script and e2e database
 
-- [ ] Depends on: trunk. Operator OK for the Neon branch.
-- [ ] Change: `scripts/seed.ts` rebuilds the legacy `seedData.ts` (git `f786e8c:apps/legacy-vite/src/data/seedData.ts`) as rows for users, events, groups and messages. It refuses to run unless `DATABASE_URL` points at a branch named `e2e` or `dev`.
+- [ ] Depends on: trunk.
+- [ ] Revised 2026-12-12: the e2e database is local, not a Neon branch. Reading Vercel's production env to compare hosts was correctly denied, and no Neon API key exists locally. Postgres 16 in Docker behind `ghcr.io/timowilhelm/local-neon-http-proxy` runs the real drivers and needs no cloud credentials. `npm run e2e:db` starts it, migrates, and seeds. The app switches `neonConfig` to the local proxy only when the `DATABASE_URL` host is `localhost`, `127.0.0.1` or `*.localtest.me`.
+- [ ] Change: `scripts/seed.ts` rebuilds the legacy `seedData.ts` (git `f786e8c:apps/legacy-vite/src/data/seedData.ts`) as rows for users, events, groups and messages. It refuses to run unless the `DATABASE_URL` host is local.
 - [ ] Unit: the seed is idempotent, so a second run adds nothing.
 - [ ] Live: seed the `e2e` branch. `/i/<seeded code>` renders title, city, date and nickname only (closes the open F check).
 
