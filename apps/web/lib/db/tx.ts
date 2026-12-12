@@ -4,6 +4,7 @@ import { Pool, neonConfig } from "@neondatabase/serverless";
 import { drizzle, type NeonDatabase } from "drizzle-orm/neon-serverless";
 import ws from "ws";
 
+import { applyLocalNeonProxy } from "./local-proxy.mjs";
 import * as schema from "./schema";
 
 // neon-http has no interactive transactions. The capacity check on RSVP and
@@ -20,6 +21,7 @@ type Tx = Parameters<Parameters<TxDatabase["transaction"]>[0]>[0];
 export async function withTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL environment variable is not set");
+  applyLocalNeonProxy(neonConfig, url);
   const pool = new Pool({ connectionString: url });
   try {
     const txDb = drizzle(pool, { schema });

@@ -12,6 +12,8 @@ import { drizzle } from "drizzle-orm/neon-serverless";
 import { migrate } from "drizzle-orm/neon-serverless/migrator";
 import ws from "ws";
 
+import { applyLocalNeonProxy } from "../lib/db/local-proxy.mjs";
+
 const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 if (!url) {
   console.log("[migrate] no DATABASE_URL, skipping");
@@ -19,6 +21,7 @@ if (!url) {
 }
 
 neonConfig.webSocketConstructor = ws;
+applyLocalNeonProxy(neonConfig, url);
 const pool = new Pool({ connectionString: url });
 try {
   await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });

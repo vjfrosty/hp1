@@ -12,7 +12,10 @@
     "test": "tsx --test tests/*.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:migrate:deploy": "node scripts/migrate.mjs"
+    "db:migrate:deploy": "node scripts/migrate.mjs",
+    "e2e:db": "node e2e/db.mjs up",
+    "e2e:db:down": "node e2e/db.mjs down",
+    "db:seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
     "@clerk/localizations": "^4.28.0",

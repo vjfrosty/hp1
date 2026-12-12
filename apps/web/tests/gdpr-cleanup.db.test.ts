@@ -13,17 +13,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { applyLocalNeonProxy, isLocalDatabaseUrl } from "../lib/db/local-proxy.mjs";
+
 const url = process.env.GDPR_TEST_DATABASE_URL;
-const isLocal = url ? /@(localhost|127\.0\.0\.1|[\w.-]*localtest\.me)[:/]/.test(url) : false;
+const isLocal = url ? isLocalDatabaseUrl(url) : false;
 
 test("gdpr: delete twice converges, other users' data survives, export is scoped", { skip: !isLocal && "set GDPR_TEST_DATABASE_URL to a local throwaway database" }, async () => {
   const { neonConfig, Pool } = await import("@neondatabase/serverless");
-  const port = process.env.GDPR_TEST_PROXY_PORT ?? "4444";
-  neonConfig.useSecureWebSocket = false;
-  neonConfig.pipelineTLS = false;
-  neonConfig.pipelineConnect = false;
-  neonConfig.wsProxy = (host) => `${host}:${port}/v1`;
-  neonConfig.fetchEndpoint = (host) => `http://${host}:${port}/sql`;
+  applyLocalNeonProxy(neonConfig, url, process.env.GDPR_TEST_PROXY_PORT ?? "4444");
   process.env.DATABASE_URL = url;
 
   const { drizzle } = await import("drizzle-orm/neon-serverless");
