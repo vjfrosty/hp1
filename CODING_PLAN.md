@@ -1,125 +1,75 @@
-# CODING_PLAN.md: audit fixes and phase 3
+# CODING_PLAN.md: phase 4, launch readiness
 
-_Written 2026-11-30. Status: A–G built on branch `build/phase3`; see "Run results" at the end._
-
-_Original header: written 2026-11-30. Inputs: `docs/audit/api.md`, `docs/audit/data.md`, `docs/audit/parity.md` (audit of `f786e8c`). Rules: `AGENTS.md`. Background: `RECOMMENDATIONS.md`._
+_Written 2026-12-12, after PR #1 (`e5131d6`) reached production. The previous plan and its results are in `docs/plans/2026-11-30-phase3.md`. Rules: `AGENTS.md`. Background: `RECOMMENDATIONS.md` sections 2.6, 2.7 and 3 (phase 4)._
 
 ## What changes
 
-Phases 0–2 of `RECOMMENDATIONS.md` are in place. Baseline at `f786e8c`: typecheck, lint, 85 unit tests, and the build all pass. The audit found two high-severity privacy holes, a set of medium bugs, and the missing phase 3 safety features (blocks, reports, GDPR, invite landing). This plan fixes the holes first, then builds phase 3, then deletes the legacy Vite app.
+Phase 3 is in production. Migration `0002` ran on the preview and production Neon branches, and the preview smoke test passed (health 200, bad invite 404, signed-out API 401). What remains falls into three groups:
+
+1. **Proof.** Nothing that needs a signed-in user has run end to end: admin 403, Clerk `deleteUser`, the webhook signature, the UI. This group comes first, because every later PR needs it for its live check.
+2. **Gaps from phase 3.** There is no suspend action. Deleted users' nicknames remain in system text. Badges are never awarded. There is no seed data.
+3. **Launch features.** Each needs an account, a key, or text from the operator: push, email, uploads, map tiles, legal pages, production Clerk, and AI.
 
 ## PRs in landing order
 
-| id | title | depends on | may touch |
-|---|---|---|---|
-| A | `feat(db): schema for reports, push, group invites, rejections` | trunk | `apps/web/lib/db/schema.ts`, `apps/web/drizzle/*`, `apps/web/scripts/migrate.mjs`, `packages/shared/src/*` (types only) |
-| B | `fix(access): close friends-only, rejection and RSVP race holes` | A | `apps/web/app/api/groups/**`, `apps/web/app/api/events/**`, `apps/web/app/api/me/age-confirmation`, `apps/web/app/api/webhooks/clerk`, `apps/web/lib/{events,community,social,db/users.ts}`, `apps/web/tests/*`, group UI for invite codes |
-| C | `fix(ui): offline writes, Bulgarian errors, Sofia time, chat input` | trunk | `apps/web/app/providers.tsx`, `apps/web/lib/api/*`, `apps/web/components/**`, `apps/web/hooks/**`, `packages/shared/src/*` (error codes) |
-| F | `feat(invite): public /i/[code] landing page` | trunk | `apps/web/app/i/**`, `apps/web/app/api/invites/**`, `apps/web/lib/events/*` (read only helpers) |
-| D | `feat(safety): blocks, reports and admin moderation queue` | A, B | `apps/web/app/api/{blocks,reports,admin}/**`, `apps/web/app/admin/**`, `apps/web/lib/safety/*`, block/report buttons in `components/**` |
-| E | `feat(gdpr): export and delete account, server and Clerk` | A, B | `apps/web/app/api/me/{route.ts,export}`, `apps/web/lib/gdpr/*`, `apps/web/app/api/webhooks/clerk`, profile view buttons |
-| G | `chore: delete apps/legacy-vite` | D, E | `apps/legacy-vite/**`, root `package.json`, lockfile, `AGENTS.md` |
+| id | title | depends on | needs from operator | may touch |
+|---|---|---|---|---|
+| H | `chore(dev): seed script and e2e Neon branch` | trunk | OK to create a Neon branch `e2e` | `apps/web/scripts/seed.ts`, `package.json` scripts |
+| I | `test(e2e): Playwright with Clerk test users` | H | OK to create 2 test users in the Clerk **dev** instance | `apps/web/e2e/**`, `playwright.config.ts`, `.github/workflows/ci.yml` |
+| J | `feat(safety): suspend users, scrub deleted names` | I | none | `schema.ts`, `drizzle/0003_*`, `lib/auth`, `lib/gdpr`, `app/api/admin/**`, admin page |
+| K | `feat(push): Web Push for invites, approvals, cancellations` | I | VAPID keys in Vercel env (I can generate them) | `app/sw.ts`, `app/api/push/**`, `lib/notifications/**`, profile toggle |
+| L | `feat(map): production tile provider` | trunk | provider choice + key | `components/radar/**`, `.env.example` |
+| M | `feat(upload): R2 photos for chronicles, avatars, covers` | I | Cloudflare R2 bucket + keys | `app/api/upload/**`, `lib/storage/r2.ts`, image allow-list, forms |
+| N | `feat(email): Resend fallback for push` | K | `RESEND_API_KEY` + verified domain | `lib/email/**`, `lib/notifications/**` |
+| O | `feat(legal): privacy policy and terms pages` | trunk | the legal text, or OK to ship a draft marked for lawyer review | `app/privacy`, `app/terms`, age gate, sign-up links |
+| P | `feat(ai): Gemini via OpenRouter, behind lib/ai` | I | `OPENROUTER_API_KEY`; which of the 3 features to ship | `lib/ai/**`, `ai_*` tables already exist, event form, chronicle form, admin queue |
+| Q | `chore(launch): production Clerk, Snyk, checklist` | I, O | production Clerk instance + live keys | Vercel env, `.github/workflows/*` |
 
-Dependency graph: A, C and F branch from trunk and are independent. B waits for A. D and E wait for B and are independent of each other. G waits for D and E.
+Dependency graph:
+- H, L and O branch from trunk and are independent.
+- I waits for H. J, K, M and P wait for I, and are independent of each other except at `schema.ts`: J and K both add tables, so they land one after the other.
+- N waits for K. Q waits for I and O.
 
-## Deferred: needs an account, a key or a product call
+## Open product calls
 
-These are not built in this run. Each needs something only the operator can provide.
+These cannot be settled by running anything. I will take the default in brackets unless told otherwise.
 
-| item | blocker |
-|---|---|
-| Web Push (`push_subscriptions` table lands in A) | VAPID keys in Vercel env; notification copy |
-| Resend email fallback | `RESEND_API_KEY`, sending domain |
-| R2 uploads (replaces pasted photo URLs) | Cloudflare account and bucket |
-| AI features via `lib/ai/openrouter.ts` | `OPENROUTER_API_KEY`, which features to ship |
-| Production tile provider | provider choice and key |
-| Production Clerk instance | Clerk dashboard |
-| Privacy policy and terms (Bulgarian) | legal text |
-| Playwright e2e with `@clerk/testing` | Clerk test users |
-
-Until R2 lands, PR C restricts photo and cover URLs to an allow-list of hosts, so a pasted URL cannot act as a tracking pixel.
-
-## Product decisions taken (reversible)
-
-- **Group joins need the group's invite code.** Members share it like an event invite. This closes the friends-only hole with the same mechanism events already use.
-- **An organiser's rejection is final.** `event_attendees.rejected_at` is set, and the user can no longer re-request or view a private event without the invite code.
-- **Deleting an account cancels the user's upcoming events** with a notice to attendees, anonymises their chat messages, and deletes their chronicles, wisdom, and quotes about them.
-- **The Clerk webhook never overwrites an in-app nickname.**
+1. **Badges.** What earns one? [Default: attendance streaks, organising, and being the designated driver. Never volume. Otherwise remove the display.]
+2. **Suspension.** Is it a block from writing only, or a full sign-out? [Default: read-only plus a banner, reversible by an admin.]
+3. **AI features.** Which ship first: event description writer, chronicle writer, or moderation scoring? [Default: moderation scoring only, since it helps admins and never publishes text.]
+4. **Map provider.** MapTiler, Stadia or Mapbox? [Default: MapTiler, which has a free tier and keeps Leaflet.]
 
 ---
 
-## A: schema
+## H: seed script and e2e database
 
-- [ ] Depends on: trunk
-- [ ] Files: `schema.ts`, one new migration `0002_*` from `drizzle-kit generate`, `scripts/migrate.mjs`
-- [ ] Change: add `reports` (per `RECOMMENDATIONS.md` 2.4, targets event/user/message/chronicle), `push_subscriptions`, `groups.invite_code` (unique, backfilled with random codes in the migration), `event_attendees.rejected_at`. Change `wisdom.quoted_user_id` to `on delete cascade`. Run the deploy migrator through the `neon-serverless` Pool so each migration runs in a transaction.
-- [ ] Result: `drizzle-kit check` is clean, and the migration applies to a fresh Neon branch.
-- [ ] Unit: typecheck, lint, tests pass.
-- [ ] Live: apply `0000`–`0002` to a scratch database and read back the new columns.
+- [ ] Depends on: trunk. Operator OK for the Neon branch.
+- [ ] Change: `scripts/seed.ts` rebuilds the legacy `seedData.ts` (git `f786e8c:apps/legacy-vite/src/data/seedData.ts`) as rows for users, events, groups and messages. It refuses to run unless `DATABASE_URL` points at a branch named `e2e` or `dev`.
+- [ ] Unit: the seed is idempotent, so a second run adds nothing.
+- [ ] Live: seed the `e2e` branch. `/i/<seeded code>` renders title, city, date and nickname only (closes the open F check).
 
-## B: access fixes
+## I: Playwright e2e
 
-- [ ] Depends on: A
-- [ ] Change: group join requires `invite_code` (`POST /api/groups/[id]/membership` with `{ code }`, rate-limited like event invites). `canViewEvent` ignores a `declined`/rejected row for private events. `storeRsvp` reads the current status inside the transaction with `FOR UPDATE`. A rejected user cannot re-request. Cancel and PATCH check `cancelled_at` inside the transaction. Attendee lists and contribution assignees apply the block filter. The wisdom filter drops the `isNull(quoted_user_id)` branch. The webhook keeps the in-app nickname. `POST /api/me/age-confirmation` is rate-limited. A vote on a hidden poll returns 404 before writing.
-- [ ] Unit: a test for each rule above in `apps/web/tests`, failing on trunk first.
-- [ ] Live: a second user without the code gets 403 on group join; a rejected user gets 404 on the private event.
+- [ ] Depends on: H. Operator OK for the test users.
+- [ ] Change: `@clerk/testing` sign-in for two users. Specs: sign-in smoke; two-user event flow (create, join, approve, chat; the non-approved user never receives `exactAddress`, checked in the network response); block hides events both ways; report → admin hide; GDPR export download; delete account on a throwaway third user; offline RSVP fails without replay.
+- [ ] CI: runs on PRs against the `e2e` branch with Clerk test keys as GitHub secrets.
+- [ ] Live: all specs green locally and in CI. This closes every NOT VERIFIED row in the phase 3 plan except the Clerk webhook signature, which gets a signed-payload unit test.
 
-## C: client fixes
+## J: suspend and scrub
 
-- [ ] Depends on: trunk
-- [ ] Change: mutations fail fast offline instead of queueing (`networkMode: "always"` for mutations, plus a write block while `navigator.onLine` is false). The server returns stable error codes, and the client maps them to Bulgarian text. A 401 shows a sign-in prompt (`SessionExpiredError`). The organiser time edit uses `Europe/Sofia`. Chat keeps the draft text until the send succeeds. `AgeGate` shows errors. Invite refetches skip the invite rate limit once the viewer has an RSVP. Photo and cover URLs are limited to an allow-list.
-- [ ] Unit: tests for the error-code mapping and the Sofia time conversion.
-- [ ] Live: offline, an RSVP shows an error and is not replayed on reconnect.
+- [ ] Change: `users.suspended_at`. Admin `suspend`/`unsuspend` actions. `requireUser` returns 403 `suspended` on every write. Add `actor_id` to system messages and notifications, so GDPR cleanup can replace a deleted user's nickname in those rows.
+- [ ] Unit: a suspended user's write is refused; the cleanup plan-coverage test includes the new columns.
+- [ ] Live (e2e): an admin suspends B; B's RSVP returns 403 with the Bulgarian banner.
 
-## F: invite landing
+## K: Web Push
 
-- [ ] Depends on: trunk
-- [ ] Change: public `/i/[code]` shows title, city, date and organiser nickname only, with a sign-in button that returns to `/events/[id]?invite=<code>`. Lookups are limited to 60/h per IP.
-- [ ] Unit: the landing DTO has no other field (no address, coordinates or attendees).
-- [ ] Live: signed out, `/i/<code>` renders. A wrong code returns 404.
+- [ ] Change: `POST/DELETE /api/push/subscriptions`, a send helper using `web-push`, a service worker `push` handler, and a profile opt-in. Notifications cover invites, approvals, venue changes and cancellations. Payloads carry no address.
+- [ ] Live: a subscription on the preview receives a cancellation push.
 
-## D: blocks, reports, admin queue
+## L–Q
 
-- [ ] Depends on: A, B
-- [ ] Change: `POST/DELETE /api/blocks`, `GET /api/blocks`; `POST /api/reports` (20/day) and `GET /api/me/reports`; `/admin/reports`, admin-only, to hide an event, message or chronicle (`hidden_at`) or dismiss the report. Wire the five dead "Скоро" buttons.
-- [ ] Unit: a non-admin gets 403 on admin routes; a hidden message disappears from chat for everyone else.
-- [ ] Live: user A blocks B, and B no longer sees A's events or messages.
+Each follows the same shape: one change, a unit test at the boundary, and a live check on the preview deploy. Their sections are written when their operator input arrives.
 
-## E: GDPR
+## Still unproven after this plan
 
-- [ ] Depends on: A, B
-- [ ] Change: `GET /api/me/export` returns every row the user owns or appears in. `DELETE /api/me` runs one transaction (cancel upcoming events with a notice, anonymise messages, delete the rest), then calls `clerkClient.users.deleteUser`. The `user.deleted` webhook runs the same cleanup and is idempotent.
-- [ ] Unit: export covers each table; delete twice converges to the same state.
-- [ ] Live: export downloads JSON with the existing file name.
-
-## G: delete legacy Vite app
-
-- [ ] Depends on: D, E
-- [ ] Change: remove `apps/legacy-vite`, update the lockfile and docs.
-- [ ] Verification: `npm ci`, typecheck, lint, tests and build pass.
-
-## Still unproven
-
-No Clerk test users exist, so the live checks that need two signed-in users run as route-level tests against the access rules, not in a browser.
-
----
-
-## Run results (2026-11-30)
-
-| PR | commit | unit | live |
-|---|---|---|---|
-| A | `1c7dc14` | pass | migrations 0000–0002 applied to throwaway Postgres 16; Neon `migrate.mjs` NOT VERIFIED |
-| B | `db033b6` | pass, 10 new tests | SQL scenarios on throwaway Postgres (4 parallel RSVPs for 1 seat: 1 won); Clerk routes NOT VERIFIED |
-| C | `42316d8` | pass, 10 new tests | offline RSVP in a browser NOT VERIFIED |
-| F | `4a8f515` | pass | `next start`: bad code → 404; real code NOT VERIFIED (dev DB empty) |
-| D | `40b07bc` | pass, 10 new tests | SQL on throwaway Postgres; admin 403 and proxy redirect NOT VERIFIED |
-| E | `20e21c4` | pass, plan-coverage test | cleanup run twice on throwaway Postgres, snapshot stable; Clerk `deleteUser` NOT VERIFIED |
-| G | see branch | pass | `npm ci` + full checks |
-
-Deviations from the plan:
-
-- B did not remove the `isNull(quoted_user_id)` wisdom branch. Unattributed quotes use it. A's cascade closes the deletion hole instead.
-- E anonymises the user row (`deleted_at`, nickname "изтрит участник") instead of deleting it, because `events.organizer_id` cascades and would erase other users' RSVPs and chat on past events.
-- D hides a hidden event from everyone, the organiser included. `suspend` is not built: `users` has no suspension column.
-
-Known gaps: system chat lines and others' notifications can keep a deleted user's nickname as text. No seed script (legacy `seedData.ts` is in git history at `f786e8c`). Badges are shown but never awarded.
+- Load and cost of 4 s chat polling at real traffic (`RECOMMENDATIONS.md` 2.6). Measure after launch before choosing SSE or WebSockets.
