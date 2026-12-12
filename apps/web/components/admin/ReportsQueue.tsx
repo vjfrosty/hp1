@@ -74,14 +74,12 @@ function ReportRow({ report: r }: { report: AdminReportDTO }) {
   const act = useReportAction();
   const canHide = isHideable(r.targetType) && !r.targetGone;
 
+  // mutateAsync, not mutate callbacks: the optimistic update removes this row
+  // at once, and an unmounted row's mutate callbacks never run.
   const run = (action: "hide" | "dismiss") =>
-    act.mutate(
-      { id: r.id, action },
-      {
-        onSuccess: (res) =>
-          show(action === "hide" ? `Скрито. Затворени сигнали: ${res.closed}.` : "Сигналът е отхвърлен.", "success"),
-        onError: showError,
-      },
+    act.mutateAsync({ id: r.id, action }).then(
+      (res) => show(action === "hide" ? `Скрито. Затворени сигнали: ${res.closed}.` : "Сигналът е отхвърлен.", "success"),
+      showError,
     );
 
   return (
